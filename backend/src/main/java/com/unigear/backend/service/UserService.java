@@ -5,8 +5,10 @@ import com.unigear.backend.dao.UserDao;
 import com.unigear.backend.dto.request.LoginRequest;
 import com.unigear.backend.dto.request.RegisterRequest;
 import com.unigear.backend.dto.response.UserResponse;
+import com.unigear.backend.exception.AppException;
 import com.unigear.backend.model.Role;
 import com.unigear.backend.model.User;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -23,14 +25,13 @@ public class UserService {
 
     public UserResponse register(RegisterRequest req) {
         if (userDao.findByEmail(req.getEmail()) != null) {
-            throw new IllegalArgumentException("Email already exists");
+            throw new AppException (HttpStatus.CONFLICT, "Email already exists");
         }
 
         Role customer = roleDao.findByCode("CUSTOMER");
         if (customer == null) {
-            throw new IllegalArgumentException("Role CUSTOMER not found");
+            throw new AppException(HttpStatus.INTERNAL_SERVER_ERROR ,"Role CUSTOMER not found");
         }
-
 
         //DTO -> entity
         User u = new User();
@@ -50,16 +51,19 @@ public class UserService {
     public UserResponse login(LoginRequest req){
         User u = userDao.findByEmail(req.getEmail());
         if(u == null){
-            throw new IllegalArgumentException("Email not found");
+            throw new AppException(HttpStatus.UNAUTHORIZED, "Email or Password is incorrect");
         }
         if(!encoder.matches(req.getPassword(), u.getPassword())){
-            throw new IllegalArgumentException("Password is incorrect");
+            throw new AppException(HttpStatus.UNAUTHORIZED,"Email or Password is incorrect");
         }
-        if(u.getStatus().equals("DISABLED")){
-            throw new IllegalArgumentException("User is disabled");
+        if("DISABLED".equals(u.getStatus())){
+            throw new AppException(HttpStatus.FORBIDDEN,"User is disabled");
         }
 
         Role role = roleDao.findById(u.getRoleId());
+        if (role == null) {
+            throw new AppException(HttpStatus.INTERNAL_SERVER_ERROR, "Role not found");
+        }
         return toResponse(u, role.getCode());
     }
 
