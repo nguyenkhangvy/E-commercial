@@ -37,12 +37,15 @@ public class ChatService {
 
     public ChatService(ChatTools tools, JsonMapper json,
                        @Value("${OPENAI_API_KEY:}") String apiKey,
-                       @Value("${OPENAI_MODEL:gpt-4o-mini}") String model) {
+                       @Value("${OPENAI_MODEL:gpt-4o-mini}") String model,
+                       // Any OpenAI-compatible API works, e.g. Gemini:
+                       // https://generativelanguage.googleapis.com/v1beta/openai
+                       @Value("${OPENAI_BASE_URL:https://api.openai.com/v1}") String baseUrl) {
         this.tools = tools;
         this.json = json;
         this.apiKey = apiKey;
         this.model = model;
-        this.http = RestClient.builder().baseUrl("https://api.openai.com/v1").build();
+        this.http = RestClient.builder().baseUrl(baseUrl).build();
     }
 
     public String reply(List<ChatMessage> history) {
