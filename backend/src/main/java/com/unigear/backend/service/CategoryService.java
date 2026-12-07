@@ -26,7 +26,7 @@ public class CategoryService {
         if(category == null){
             throw new AppException(HttpStatus.NOT_FOUND, "Category not found");
         }
-        return toResponse(categoryDao.findById(id));
+        return toResponse(category);
     }
 
     public CategoryResponse toResponse(Category c){
