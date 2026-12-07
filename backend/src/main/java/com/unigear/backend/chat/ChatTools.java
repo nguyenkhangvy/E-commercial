@@ -24,9 +24,12 @@ public class ChatTools {
     public List<Map<String, Object>> definitions() {
         return List.of(
                 function("search_products",
-                        "Tìm sản phẩm của shop theo từ khoá trong tên sản phẩm. Dùng từ khoá ngắn (vd: 'tai nghe', 'chuột').",
+                        "Tìm sản phẩm của shop. Chỉ so khớp với TÊN sản phẩm, không tìm trong mô tả. "
+                        + "Trả về tối đa 10 sản phẩm gồm productId, name, storeId; danh sách rỗng nếu không có.",
                         Map.of("type", "object",
-                                "properties", Map.of("keyword", Map.of("type", "string", "description", "Từ khoá tìm trong tên sản phẩm")),
+                                "properties", Map.of("keyword", Map.of("type", "string", "description",
+                                        "1-2 từ chỉ LOẠI sản phẩm hoặc THƯƠNG HIỆU, không kèm tính năng. "
+                                        + "Ví dụ đúng: 'tai nghe', 'chuột', 'Logitech'. Ví dụ sai: 'tai nghe chống ồn'.")),
                                 "required", List.of("keyword"))),
                 function("get_product",
                         "Xem chi tiết một sản phẩm theo productId.",
