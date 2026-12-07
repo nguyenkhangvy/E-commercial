@@ -27,23 +27,29 @@ public class ProductDao {
     }
 
     public List<Product> findByStoreId(Long storeId){
-        String sql = "select * from products p where p.store_id = ? and deleted_at is null order by created_at desc";
+        // Public shop page: only products that passed Admin review
+        String sql = "select * from products p where p.store_id = ? and p.status = 'APPROVED' "
+                + "and p.deleted_at is null order by p.created_at desc";
         return jdbc.query(sql, new ProductRowMapper(), storeId);
     }
 
     public List<Product> search(String keyword, Long categoryId) {
-        StringBuilder sql = new StringBuilder("select * from products where deleted_at is null ");
+        // Public search (customers, chatbot): only APPROVED products of ACTIVE stores.
+        // Admin/Seller screens need their own query that can also list PENDING/REJECTED/HIDDEN.
+        StringBuilder sql = new StringBuilder(
+                "select p.* from products p join stores s on s.store_id = p.store_id "
+                + "where p.deleted_at is null and p.status = 'APPROVED' and s.status = 'ACTIVE' ");
         List<Object> params = new ArrayList<>();
 
         if (keyword != null && !keyword.isBlank()) {
-            sql.append(" AND name LIKE ?");
+            sql.append(" AND p.name LIKE ?");
             params.add("%" + keyword + "%");
         }
         if (categoryId != null) {
-            sql.append(" AND category_id = ?");
+            sql.append(" AND p.category_id = ?");
             params.add(categoryId);
         }
-        sql.append(" ORDER BY created_at DESC");
+        sql.append(" ORDER BY p.created_at DESC");
 
         return jdbc.query(sql.toString(), new ProductRowMapper(), params.toArray());
     }
