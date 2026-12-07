@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Repository
-public class CategoryDao extends JdbcTemplate {
+public class CategoryDao{
     private final JdbcTemplate jdbc;
 
     public CategoryDao(JdbcTemplate jdbc) {

@@ -1,10 +1,9 @@
 package com.unigear.backend.controller;
 
-import com.unigear.backend.dto.response.UserResponse;
 import com.unigear.backend.dto.request.RegisterRequest;
+import com.unigear.backend.dto.response.UserResponse;
 import com.unigear.backend.service.UserService;
 import jakarta.validation.Valid;
-import lombok.val;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
