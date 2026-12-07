@@ -6,7 +6,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.PropertyPermission;
 
 @Repository
 public class UserDao {
@@ -37,8 +36,7 @@ public class UserDao {
 
     public List<User> findAll() {
         String sql = "select * from users";
-        List<User> list = jdbc.query(sql, new UserRowMapper());
-        return list;
+        return jdbc.query(sql, new UserRowMapper());
     }
 
     public int updateStatus(Long userId, String status){

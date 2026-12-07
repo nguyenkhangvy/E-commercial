@@ -3,7 +3,9 @@ package com.unigear.backend.dto.response;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Getter
 @Setter
@@ -18,4 +20,7 @@ public class ProductResponse {
     String description;
     String thumbnailUrl;
     LocalDateTime createdAt;
+    String categoryName;
+    BigDecimal minPrice;
+    List<ProductVariantResponse> variants;
 }

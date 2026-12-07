@@ -1,10 +1,15 @@
 package com.unigear.backend.service;
 
+import com.unigear.backend.dao.CategoryDao;
 import com.unigear.backend.dao.ProductDao;
+import com.unigear.backend.dao.ProductVariantDao;
 import com.unigear.backend.dao.StoreDao;
 import com.unigear.backend.dto.response.ProductResponse;
+import com.unigear.backend.dto.response.ProductVariantResponse;
 import com.unigear.backend.exception.AppException;
+import com.unigear.backend.model.Category;
 import com.unigear.backend.model.Product;
+import com.unigear.backend.model.ProductVariant;
 import com.unigear.backend.model.Store;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -16,10 +21,15 @@ import java.util.List;
 public class ProductService {
     private final ProductDao productDao;
     private final StoreDao storeDao;
+    private final ProductVariantDao variantDao;
+    private final CategoryDao categoryDao;
 
-    public ProductService(ProductDao productDao, StoreDao storeDao) {
+    public ProductService(ProductDao productDao, StoreDao storeDao,
+                          ProductVariantDao variantDao, CategoryDao categoryDao) {
         this.productDao = productDao;
         this.storeDao = storeDao;
+        this.variantDao = variantDao;
+        this.categoryDao = categoryDao;
     }
 
     public ProductResponse getById(Long productId){
@@ -27,12 +37,24 @@ public class ProductService {
         if(product == null){
             throw new AppException(HttpStatus.NOT_FOUND, "Product not found");
         }
-        return toResponse(product);
+
+        ProductResponse res = toResponse(product);
+        List<ProductVariantResponse> variantResponses = new ArrayList<>();
+        for(ProductVariant v : variantDao.findByProductId(productId)){
+            variantResponses.add(toVariantResponse(v));
+        }
+
+        res.setVariants(variantResponses);
+        return res;
     }
 
     public List<ProductResponse> search(String keyword, Long categoryId){
         if(keyword != null){
             keyword = keyword.trim();
+        }
+
+        if(categoryId != null &&  categoryDao.findById(categoryId) == null){
+            throw new AppException(HttpStatus.NOT_FOUND, "Category not found");
         }
         return toListResponse(productDao.search(keyword, categoryId));
     }
@@ -54,7 +76,24 @@ public class ProductService {
         r.setDescription(p.getDescription());
         r.setThumbnailUrl(p.getThumbnailUrl());
         r.setCreatedAt(p.getCreatedAt());
+
+        r.setMinPrice(variantDao.findMinPrice(p.getProductId()));
+
+        Category category = categoryDao.findById(p.getCategoryId());
+        if(category != null ){
+            r.setCategoryName(category.getName());
+        }
         return r;
+    }
+
+    public ProductVariantResponse toVariantResponse(ProductVariant p){
+      ProductVariantResponse pv = new ProductVariantResponse();
+      pv.setVariantId(p.getVariantId());
+      pv.setName(p.getName());
+      pv.setStock(p.getStock());
+      pv.setPrice(p.getPrice());
+      pv.setImageUrl(p.getImageUrl());
+      return pv;
     }
 
     public List<ProductResponse> toListResponse(List<Product> products){
