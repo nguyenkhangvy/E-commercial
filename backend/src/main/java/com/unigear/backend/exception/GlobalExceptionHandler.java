@@ -58,7 +58,7 @@ public class GlobalExceptionHandler {
     //Right URL, but Wrong Method
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ErrorDetailResponse> handleMethodNotAllowed(HttpRequestMethodNotSupportedException e){
-        return buildResponse(HttpStatus.METHOD_NOT_ALLOWED, List.of("Method " + e.getMethod() + "is not supported"));
+        return buildResponse(HttpStatus.METHOD_NOT_ALLOWED, List.of("Method " + e.getMethod() + " is not supported"));
     }
 
     @ExceptionHandler(Exception.class)
