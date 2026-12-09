@@ -67,6 +67,22 @@ public class UserService {
         return toResponse(u, role.getCode());
     }
 
+    public UserResponse getById(Long userId){
+        User user = userDao.findById(userId);
+        if(user == null){
+            throw new AppException(HttpStatus.NOT_FOUND, "User not found");
+        }
+        if("DISABLED".equals(user.getStatus())){
+            throw new AppException(HttpStatus.FORBIDDEN, "User is disabled");
+        }
+
+        Role role = roleDao.findById(user.getRoleId());
+        if(role == null){
+            throw new AppException(HttpStatus.INTERNAL_SERVER_ERROR, "Role not found");
+        }
+        return toResponse(user, role.getCode());
+    }
+
     //Entity -> DTO
     private UserResponse toResponse(User user, String roleCode) {
         UserResponse res = new UserResponse();
