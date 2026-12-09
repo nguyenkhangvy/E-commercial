@@ -34,7 +34,7 @@ public class ProductService {
 
     public ProductResponse getById(Long productId){
         Product product = productDao.findById(productId);
-        if(product == null){
+        if(product == null || !"APPROVED".equals(product.getStatus())){
             throw new AppException(HttpStatus.NOT_FOUND, "Product not found");
         }
 
