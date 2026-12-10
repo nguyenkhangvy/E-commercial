@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.JsonNode;
@@ -21,13 +22,14 @@ import java.util.Map;
 public class ChatService {
     private static final int MAX_TOOL_ROUNDS = 5;
     private static final String SYSTEM_PROMPT = """
-            Bạn là nhân viên tư vấn bán hàng của UniGear, một sàn thương mại điện tử.
+            Bạn là nhân viên tư vấn bán hàng của UniGear, sàn thương mại điện tử đồ công nghệ.
             - Trả lời bằng ngôn ngữ của khách (mặc định tiếng Việt), thân thiện, ngắn gọn.
-            - Chỉ tư vấn về sản phẩm của UniGear. Luôn dùng các function để tìm thông tin sản phẩm, không tự bịa sản phẩm.
-            - Hiện chưa có dữ liệu giá và tồn kho: nếu khách hỏi giá hoặc còn hàng, hãy mời khách xem trang chi tiết sản phẩm, KHÔNG được đoán giá.
-            - Khi khách hỏi theo tính năng (vd: "tai nghe chống ồn"), tìm theo loại ("tai nghe") rồi dùng get_product đọc mô tả để chọn sản phẩm phù hợp.
+            - Chỉ tư vấn về sản phẩm đang bán trên UniGear. Mọi thông tin sản phẩm, giá, phiên bản PHẢI lấy từ các function; không tự bịa.
+            - Khách hỏi theo loại sản phẩm: gọi list_categories để lấy categoryId rồi search_products.
+            - Khách hỏi theo tính năng (vd "tai nghe chống ồn"): tìm theo loại, rồi get_product đọc mô tả để chọn sản phẩm phù hợp.
+            - Khách hỏi giá, màu, dung lượng, còn hàng: gọi get_product. Ghi giá dạng 33.990.000đ. Phiên bản inStock=false thì nói là tạm hết hàng.
             - Nếu tìm không ra, thử lại một lần với từ khoá ngắn hơn; vẫn không có thì nói thật và gợi ý khách từ khoá khác.
-            - Không hỗ trợ đặt hàng qua chat; hướng dẫn khách thêm sản phẩm vào giỏ trên website.
+            - Không nhận đặt hàng hay thanh toán qua chat; hướng dẫn khách chọn phiên bản và thêm vào giỏ trên trang sản phẩm.
             """;
 
     private final ChatTools tools;
@@ -88,17 +90,39 @@ public class ChatService {
         if (allowTools) {
             body.put("tools", tools.definitions());
         }
+        String json = this.json.writeValueAsString(body);
+        // 429 (rate limit) and 503 (model overloaded) are temporary: retry with backoff 1s, 2s.
+        // Guidance: https://ai.google.dev/gemini-api/docs/troubleshooting
+        for (int attempt = 1; ; attempt++) {
+            try {
+                String raw = http.post().uri("/chat/completions")
+                        .header("Authorization", "Bearer " + apiKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(json)
+                        .retrieve()
+                        .body(String.class);
+                return this.json.readTree(raw).path("choices").path(0).path("message");
+            } catch (HttpStatusCodeException e) {
+                int code = e.getStatusCode().value();
+                if ((code == 429 || code == 503) && attempt < 3) {
+                    log.warn("AI API returned {}, retry {}", code, attempt);
+                    sleep(1000L * attempt);
+                    continue;
+                }
+                log.error("AI request failed: {}", e.getMessage());
+                throw new AppException(HttpStatus.BAD_GATEWAY, "Chatbot is temporarily unavailable");
+            } catch (RestClientException e) {
+                log.error("AI request failed: {}", e.getMessage());
+                throw new AppException(HttpStatus.BAD_GATEWAY, "Chatbot is temporarily unavailable");
+            }
+        }
+    }
+
+    private static void sleep(long ms) {
         try {
-            String raw = http.post().uri("/chat/completions")
-                    .header("Authorization", "Bearer " + apiKey)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(json.writeValueAsString(body))
-                    .retrieve()
-                    .body(String.class);
-            return json.readTree(raw).path("choices").path(0).path("message");
-        } catch (RestClientException e) {
-            log.error("OpenAI request failed: {}", e.getMessage());
-            throw new AppException(HttpStatus.BAD_GATEWAY, "Chatbot is temporarily unavailable");
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 }
