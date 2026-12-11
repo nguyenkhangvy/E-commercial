@@ -34,7 +34,7 @@ public class CartItemDao {
     }
 
     public int update(CartItem c){
-        String sql = "update cart_items set quantity = ?, is_selected = ?, where user_id = ?";
+        String sql = "update cart_items set quantity = ?, is_selected = ? where user_id = ?";
         return jdbc.update(sql, c.getQuantity(), c.getIsSelected(), c.getUserId());
     }
 
