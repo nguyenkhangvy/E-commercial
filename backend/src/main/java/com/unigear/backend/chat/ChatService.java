@@ -1,6 +1,7 @@
 package com.unigear.backend.chat;
 
 import com.unigear.backend.exception.AppException;
+import com.unigear.backend.service.CategoryService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -16,35 +17,42 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
 public class ChatService {
     private static final int MAX_TOOL_ROUNDS = 5;
+    // %s is replaced by the current category list, so the AI does not need an extra call to look it up
     private static final String SYSTEM_PROMPT = """
             Bạn là nhân viên tư vấn bán hàng của UniGear, sàn thương mại điện tử đồ công nghệ.
             - Trả lời bằng ngôn ngữ của khách (mặc định tiếng Việt), thân thiện, ngắn gọn.
             - Chỉ tư vấn về sản phẩm đang bán trên UniGear. Mọi thông tin sản phẩm, giá, phiên bản PHẢI lấy từ các function; không tự bịa.
-            - Khách hỏi theo loại sản phẩm: gọi list_categories để lấy categoryId rồi search_products.
-            - Khách hỏi theo tính năng (vd "tai nghe chống ồn"): tìm theo loại, rồi get_product đọc mô tả để chọn sản phẩm phù hợp.
-            - Khách hỏi giá, màu, dung lượng, còn hàng: gọi get_product. Ghi giá dạng 33.990.000đ. Phiên bản inStock=false thì nói là tạm hết hàng.
+            - Danh mục hiện có (categoryId: tên): %s
+              Khách hỏi theo loại sản phẩm thì gọi search_products với categoryId tương ứng.
+            - search_products đã trả kèm tối đa 5 phiên bản (tên, giá, còn hàng) của mỗi sản phẩm: dùng luôn để báo giá.
+              Chỉ gọi get_product khi cần mô tả/thông số, hoặc khi sản phẩm có moreVariants > 0 mà khách hỏi phiên bản không nằm trong danh sách.
+            - Khách hỏi theo tính năng (vd "tai nghe chống ồn"): tìm theo danh mục rồi chọn sản phẩm phù hợp; cần thì get_product để đọc mô tả.
+            - Ghi giá dạng 33.990.000đ. Phiên bản inStock=false thì nói là tạm hết hàng.
             - Nếu tìm không ra, thử lại một lần với từ khoá ngắn hơn; vẫn không có thì nói thật và gợi ý khách từ khoá khác.
             - Không nhận đặt hàng hay thanh toán qua chat; hướng dẫn khách chọn phiên bản và thêm vào giỏ trên trang sản phẩm.
             """;
 
     private final ChatTools tools;
+    private final CategoryService categoryService;
     private final JsonMapper json;
     private final RestClient http;
     private final String apiKey;
     private final String model;
 
-    public ChatService(ChatTools tools, JsonMapper json,
+    public ChatService(ChatTools tools, CategoryService categoryService, JsonMapper json,
                        @Value("${OPENAI_API_KEY:}") String apiKey,
                        @Value("${OPENAI_MODEL:gpt-4o-mini}") String model,
                        // Any OpenAI-compatible API works, e.g. Gemini:
                        // https://generativelanguage.googleapis.com/v1beta/openai
                        @Value("${OPENAI_BASE_URL:https://api.openai.com/v1}") String baseUrl) {
         this.tools = tools;
+        this.categoryService = categoryService;
         this.json = json;
         this.apiKey = apiKey;
         this.model = model;
@@ -56,7 +64,7 @@ public class ChatService {
             throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, "Chatbot is not configured (missing OPENAI_API_KEY)");
         }
         List<Object> messages = new ArrayList<>();
-        messages.add(Map.of("role", "system", "content", SYSTEM_PROMPT));
+        messages.add(Map.of("role", "system", "content", systemPrompt()));
         for (ChatMessage m : history) {
             messages.add(Map.of("role", m.role(), "content", m.content()));
         }
@@ -65,6 +73,7 @@ public class ChatService {
             JsonNode message = callOpenAi(messages, round < MAX_TOOL_ROUNDS);
             JsonNode toolCalls = message.path("tool_calls");
             if (!toolCalls.isArray() || toolCalls.isEmpty()) {
+                log.info("Chat answered after {} AI call(s)", round + 1);
                 return message.path("content").asString("");
             }
             // Keep the assistant's tool-call message, then answer each call
@@ -81,6 +90,13 @@ public class ChatService {
             }
         }
         throw new AppException(HttpStatus.BAD_GATEWAY, "Chatbot could not finish the answer");
+    }
+
+    private String systemPrompt() {
+        String categories = categoryService.getAll().stream()
+                .map(c -> c.getCategoryId() + ": " + c.getCategoryName())
+                .collect(Collectors.joining(", "));
+        return SYSTEM_PROMPT.formatted(categories);
     }
 
     private JsonNode callOpenAi(List<Object> messages, boolean allowTools) {
