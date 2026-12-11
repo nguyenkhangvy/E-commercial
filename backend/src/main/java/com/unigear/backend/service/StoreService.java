@@ -4,6 +4,8 @@ import com.unigear.backend.dao.StoreDao;
 import com.unigear.backend.dto.response.StoreResponse;
 import com.unigear.backend.exception.AppException;
 import com.unigear.backend.model.Store;
+import java.util.Map;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -63,5 +65,34 @@ public class StoreService {
             storeList.add(toResponse(store));
         }
         return storeList;
+    }
+
+    // Admin: all stores, or only one status (e.g. PENDING = waiting for approval)
+    public List<StoreResponse> adminList(String status) {
+        if (status == null || status.isBlank()) {
+            return toListResponse(storeDao.findAll());
+        }
+        return getByStatus(status.trim().toUpperCase());
+    }
+
+    // Allowed: PENDING -> ACTIVE (approve), ACTIVE -> SUSPENDED (lock), SUSPENDED -> ACTIVE (unlock)
+    private static final Map<String, Set<String>> STORE_TRANSITIONS = Map.of(
+            "PENDING", Set.of("ACTIVE"),
+            "ACTIVE", Set.of("SUSPENDED"),
+            "SUSPENDED", Set.of("ACTIVE"));
+
+    public StoreResponse changeStatus(Long storeId, String newStatus) {
+        Store store = storeDao.findById(storeId);
+        if (store == null) {
+            throw new AppException(HttpStatus.NOT_FOUND, "Store not found");
+        }
+        String target = newStatus.trim().toUpperCase();
+        if (!STORE_TRANSITIONS.getOrDefault(store.getStatus(), Set.of()).contains(target)) {
+            throw new AppException(HttpStatus.BAD_REQUEST,
+                    "Cannot change store status from " + store.getStatus() + " to " + target);
+        }
+        storeDao.updateStatus(storeId, target);
+        store.setStatus(target);
+        return toResponse(store);
     }
 }

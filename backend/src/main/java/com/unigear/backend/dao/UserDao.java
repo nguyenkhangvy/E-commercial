@@ -48,4 +48,15 @@ public class UserDao {
         String sql = "insert into users (role_id, email, password, full_name, phone) values (?,?,?,?,?)";
         return jdbc.update(sql, u.getRoleId(), u.getEmail(), u.getPassword(), u.getFullName(), u.getPhone());
     }
+
+    public int updateProfile(Long userId, String fullName, String phone) {
+        String sql = "update users set full_name = ?, phone = ? where user_id = ?";
+        return jdbc.update(sql, fullName, phone, userId);
+    }
+
+    // passwordHash must already be BCrypt-encoded by the service
+    public int updatePassword(Long userId, String passwordHash) {
+        String sql = "update users set password = ? where user_id = ?";
+        return jdbc.update(sql, passwordHash, userId);
+    }
 }
