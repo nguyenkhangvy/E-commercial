@@ -1,1 +1,4 @@
 .idea/
+
+# Product images collected for the seed (copyrighted, study use only) - never commit
+backend/src/main/resources/static/images/products/
