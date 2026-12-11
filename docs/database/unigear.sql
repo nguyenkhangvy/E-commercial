@@ -74,6 +74,37 @@ create table product_variants (
     foreign key (product_id) references products(product_id)
 );
 
+-- Variant options (Shopee-style "phân loại"): a product declares option groups
+-- (e.g. "Phiên bản", "Màu sắc"), each group has values, and every variant picks
+-- exactly one value per group. product_variants.name stays as the display label.
+create table product_options (
+    option_id   bigint auto_increment primary key,
+    product_id  bigint not null,
+    name        varchar(50) not null,
+    sort_order  int not null default 0,
+    unique (product_id, name),
+    foreign key (product_id) references products(product_id)
+);
+
+create table product_option_values (
+    value_id    bigint auto_increment primary key,
+    option_id   bigint not null,
+    value       varchar(100) not null,
+    sort_order  int not null default 0,
+    unique (option_id, value),
+    unique (value_id, option_id),            -- target of the composite FK below
+    foreign key (option_id) references product_options(option_id)
+);
+
+create table variant_option_values (
+    variant_id  bigint not null,
+    option_id   bigint not null,
+    value_id    bigint not null,
+    primary key (variant_id, option_id),     -- one value per option group for each variant
+    foreign key (variant_id) references product_variants(variant_id),
+    foreign key (value_id, option_id) references product_option_values(value_id, option_id)
+);
+
 create table cart_items (
     user_id      bigint not null,
     variant_id   bigint not null,

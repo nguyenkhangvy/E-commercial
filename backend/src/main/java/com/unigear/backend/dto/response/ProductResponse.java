@@ -23,4 +23,6 @@ public class ProductResponse {
     String categoryName;
     BigDecimal minPrice;
     List<ProductVariantResponse> variants;
+    // option groups to render the selector rows, e.g. Phiên bản: [256GB, 512GB], Màu sắc: [Đen, Bạc]
+    List<ProductOptionResponse> options;
 }
