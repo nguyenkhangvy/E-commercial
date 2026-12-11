@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClient;
@@ -13,6 +14,8 @@ import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,6 +26,10 @@ import java.util.stream.Collectors;
 @Service
 public class ChatService {
     private static final int MAX_TOOL_ROUNDS = 5;
+    // Without timeouts a stuck AI API would keep the request (and a server thread) waiting forever
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(45);   // Gemini 3 "thinks" before answering
+    private static final String BUSY = "Trợ lý AI đang bận, bạn thử lại sau ít phút nhé";
     // %s is replaced by the current category list, so the AI does not need an extra call to look it up
     private static final String SYSTEM_PROMPT = """
             Bạn là nhân viên tư vấn bán hàng của UniGear, sàn thương mại điện tử đồ công nghệ.
@@ -56,12 +63,16 @@ public class ChatService {
         this.json = json;
         this.apiKey = apiKey;
         this.model = model;
-        this.http = RestClient.builder().baseUrl(baseUrl).build();
+        // Java's built-in HttpClient (the RestClient default), now with explicit timeouts
+        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
+                HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
+        factory.setReadTimeout(READ_TIMEOUT);
+        this.http = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
     }
 
     public String reply(List<ChatMessage> history) {
         if (apiKey.isBlank()) {
-            throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, "Chatbot is not configured (missing OPENAI_API_KEY)");
+            throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, "Trợ lý AI chưa được cấu hình (thiếu OPENAI_API_KEY)");
         }
         List<Object> messages = new ArrayList<>();
         messages.add(Map.of("role", "system", "content", systemPrompt()));
@@ -89,7 +100,7 @@ public class ChatService {
                 messages.add(toolMsg);
             }
         }
-        throw new AppException(HttpStatus.BAD_GATEWAY, "Chatbot could not finish the answer");
+        throw new AppException(HttpStatus.BAD_GATEWAY, "Trợ lý AI chưa trả lời được câu này, bạn hỏi lại ngắn gọn hơn nhé");
     }
 
     private String systemPrompt() {
@@ -126,10 +137,10 @@ public class ChatService {
                     continue;
                 }
                 log.error("AI request failed: {}", e.getMessage());
-                throw new AppException(HttpStatus.BAD_GATEWAY, "Chatbot is temporarily unavailable");
+                throw new AppException(HttpStatus.BAD_GATEWAY, BUSY);
             } catch (RestClientException e) {
-                log.error("AI request failed: {}", e.getMessage());
-                throw new AppException(HttpStatus.BAD_GATEWAY, "Chatbot is temporarily unavailable");
+                log.error("AI request failed: {}", e.getMessage(), e.getMostSpecificCause());
+                throw new AppException(HttpStatus.BAD_GATEWAY, BUSY);
             }
         }
     }
