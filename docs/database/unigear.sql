@@ -66,12 +66,43 @@ create table products (
 create table product_variants (
     variant_id  bigint auto_increment primary key,
     product_id  bigint not null,
-    name        varchar(100) not null,
     price       decimal(15,2) not null check (price >= 0),
     stock       int not null default 0 check (stock >= 0),
     image_url   varchar(500),
     deleted_at  datetime,
     foreign key (product_id) references products(product_id)
+);
+
+-- Variant options (Shopee-style "phân loại"): a product declares option groups
+-- (e.g. "Phiên bản", "Màu sắc"), each group has values, and every variant picks
+-- exactly one value per group. The variant label (e.g. "256GB - Đen") is computed from
+-- these tables when reading (ProductVariantDao), so it is not stored twice.
+create table product_options (
+    option_id   bigint auto_increment primary key,
+    product_id  bigint not null,
+    name        varchar(50) not null,
+    sort_order  int not null default 0,
+    unique (product_id, name),
+    foreign key (product_id) references products(product_id)
+);
+
+create table product_option_values (
+    value_id    bigint auto_increment primary key,
+    option_id   bigint not null,
+    value       varchar(100) not null,
+    sort_order  int not null default 0,
+    unique (option_id, value),
+    unique (value_id, option_id),            -- target of the composite FK below
+    foreign key (option_id) references product_options(option_id)
+);
+
+create table variant_option_values (
+    variant_id  bigint not null,
+    option_id   bigint not null,
+    value_id    bigint not null,
+    primary key (variant_id, option_id),     -- one value per option group for each variant
+    foreign key (variant_id) references product_variants(variant_id),
+    foreign key (value_id, option_id) references product_option_values(value_id, option_id)
 );
 
 create table cart_items (
@@ -105,6 +136,9 @@ create table order_items (
     variant_id     bigint not null,
     order_id       bigint not null,
     quantity       int not null check (quantity > 0),
+    -- snapshot at checkout time: later edits to the variant/price must not change old orders
+    variant_name   varchar(255) not null,
+    unit_price     decimal(15,2) not null check (unit_price >= 0),
     unique (order_id, variant_id),
     foreign key (variant_id) references product_variants(variant_id),
     foreign key (order_id)   references orders(order_id)
