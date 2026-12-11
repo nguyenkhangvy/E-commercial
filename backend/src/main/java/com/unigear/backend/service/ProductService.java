@@ -2,6 +2,7 @@ package com.unigear.backend.service;
 
 import com.unigear.backend.dao.CategoryDao;
 import com.unigear.backend.dao.ProductDao;
+import com.unigear.backend.dao.ProductOptionDao;
 import com.unigear.backend.dao.ProductVariantDao;
 import com.unigear.backend.dao.StoreDao;
 import com.unigear.backend.dto.response.ProductResponse;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class ProductService {
@@ -23,13 +25,16 @@ public class ProductService {
     private final StoreDao storeDao;
     private final ProductVariantDao variantDao;
     private final CategoryDao categoryDao;
+    private final ProductOptionDao optionDao;
 
     public ProductService(ProductDao productDao, StoreDao storeDao,
-                          ProductVariantDao variantDao, CategoryDao categoryDao) {
+                          ProductVariantDao variantDao, CategoryDao categoryDao,
+                          ProductOptionDao optionDao) {
         this.productDao = productDao;
         this.storeDao = storeDao;
         this.variantDao = variantDao;
         this.categoryDao = categoryDao;
+        this.optionDao = optionDao;
     }
 
     public ProductResponse getById(Long productId){
@@ -39,12 +44,16 @@ public class ProductService {
         }
 
         ProductResponse res = toResponse(product);
+        Map<Long, Map<String, String>> chosen = optionDao.findVariantOptions(productId);
         List<ProductVariantResponse> variantResponses = new ArrayList<>();
         for(ProductVariant v : variantDao.findByProductId(productId)){
-            variantResponses.add(toVariantResponse(v));
+            ProductVariantResponse vr = toVariantResponse(v);
+            vr.setOptions(chosen.getOrDefault(v.getVariantId(), Map.of()));
+            variantResponses.add(vr);
         }
 
         res.setVariants(variantResponses);
+        res.setOptions(optionDao.findOptions(productId));
         return res;
     }
 
