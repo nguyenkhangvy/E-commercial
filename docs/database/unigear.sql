@@ -66,7 +66,6 @@ create table products (
 create table product_variants (
     variant_id  bigint auto_increment primary key,
     product_id  bigint not null,
-    name        varchar(100) not null,
     price       decimal(15,2) not null check (price >= 0),
     stock       int not null default 0 check (stock >= 0),
     image_url   varchar(500),
@@ -76,7 +75,8 @@ create table product_variants (
 
 -- Variant options (Shopee-style "phân loại"): a product declares option groups
 -- (e.g. "Phiên bản", "Màu sắc"), each group has values, and every variant picks
--- exactly one value per group. product_variants.name stays as the display label.
+-- exactly one value per group. The variant label (e.g. "256GB - Đen") is computed from
+-- these tables when reading (ProductVariantDao), so it is not stored twice.
 create table product_options (
     option_id   bigint auto_increment primary key,
     product_id  bigint not null,
@@ -136,6 +136,9 @@ create table order_items (
     variant_id     bigint not null,
     order_id       bigint not null,
     quantity       int not null check (quantity > 0),
+    -- snapshot at checkout time: later edits to the variant/price must not change old orders
+    variant_name   varchar(255) not null,
+    unit_price     decimal(15,2) not null check (unit_price >= 0),
     unique (order_id, variant_id),
     foreign key (variant_id) references product_variants(variant_id),
     foreign key (order_id)   references orders(order_id)
