@@ -157,13 +157,31 @@ create table messages (
 
 create table complaints (
     complaint_id  bigint auto_increment primary key,
-    order_id      bigint not null unique,
+    user_id       bigint not null,                 -- customer who sent it
+    store_id      bigint,                          -- shop it is about (lets Admin open the related chat)
+    order_id      bigint unique,                   -- optional: "tham chiếu đơn khi có"
     reason        varchar(1000) not null,
     status        enum('PENDING','APPROVED','REJECTED') not null default 'PENDING',
     admin_note    varchar(1000),
+    resolved_by   bigint,                          -- admin who resolved it
     created_at    datetime not null default current_timestamp,
     resolved_at   datetime,
-    foreign key (order_id) references orders(order_id)
+    foreign key (user_id)     references users(user_id),
+    foreign key (store_id)    references stores(store_id),
+    foreign key (order_id)    references orders(order_id),
+    foreign key (resolved_by) references users(user_id)
+);
+
+-- Audit: every time an Admin opens the chat related to a complaint, one row is written
+create table complaint_chat_views (
+    view_id       bigint auto_increment primary key,
+    complaint_id  bigint not null,
+    admin_id      bigint not null,
+    chat_room_id  bigint,                          -- null if the customer never chatted with that shop
+    viewed_at     datetime not null default current_timestamp,
+    foreign key (complaint_id) references complaints(complaint_id),
+    foreign key (admin_id)     references users(user_id),
+    foreign key (chat_room_id) references chat_rooms(chat_room_id)
 );
 
 
