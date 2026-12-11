@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo chọn phân loại</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; }
+  h3 { margin: 16px 0 8px; font-size: 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { padding: 8px 14px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; cursor: pointer; font-size: 15px; }
+  button.on { border-color: #dc2626; color: #dc2626; }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+  #info { margin-top: 16px; display: flex; gap: 16px; align-items: center; }
+  #info img { width: 120px; height: 120px; object-fit: contain; }
+  .price { font-size: 22px; color: #dc2626; font-weight: 600; }
+</style>
+</head>
+<body>
+<label>Product ID <input id="pid" type="number" value="3" style="width:80px"> <button id="load">Tải</button></label>
+<h2 id="name"></h2>
+<div id="groups"></div>
+<div id="info"></div>
+<script>
+// API: GET api/v1/products/{id} -> { options:[{name, values:[...]}], variants:[{variantId, name, price, stock, imageUrl, options:{group:value}}] }
+let product, chosen = {};
+const $ = id => document.getElementById(id);
+
+async function load() {
+  const res = await fetch('api/v1/products/' + $('pid').value);
+  product = await res.json();
+  if (!res.ok) { $('name').textContent = (product.details || ['Lỗi']).join(', '); return; }
+  $('name').textContent = product.name;
+  chosen = {};
+  // pick the first in-stock variant as default
+  const first = product.variants.find(v => v.stock > 0) || product.variants[0];
+  if (first) chosen = { ...first.options };
+  render();
+}
+
+// variant whose options match every chosen value
+const match = sel => product.variants.find(v => product.options.every(o => v.options[o.name] === sel[o.name]));
+
+function render() {
+  $('groups').replaceChildren(...product.options.map(o => {
+    const box = document.createElement('div');
+    const h = document.createElement('h3'); h.textContent = o.name; box.append(h);
+    const row = document.createElement('div'); row.className = 'row';
+    for (const val of o.values) {
+      const b = document.createElement('button');
+      b.textContent = val;                                   // textContent: no HTML injection
+      const v = match({ ...chosen, [o.name]: val });
+      b.disabled = !v || v.stock <= 0;                       // combination missing or sold out
+      if (chosen[o.name] === val) b.className = 'on';
+      b.onclick = () => { chosen[o.name] = val; render(); };
+      row.append(b);
+    }
+    box.append(row); return box;
+  }));
+  const v = match(chosen) || (product.options.length === 0 ? product.variants[0] : null);
+  $('info').replaceChildren();
+  if (!v) { $('info').textContent = 'Phiên bản này không có'; return; }
+  const img = document.createElement('img'); img.src = v.imageUrl.replace(/^\//, '');
+  const t = document.createElement('div');
+  t.innerHTML = '<div class="price"></div><div class="stock"></div><div class="vid"></div>';
+  t.querySelector('.price').textContent = Number(v.price).toLocaleString('vi-VN') + 'đ';
+  t.querySelector('.stock').textContent = v.stock > 0 ? 'Còn hàng' : 'Tạm hết hàng';
+  t.querySelector('.vid').textContent = 'variantId ' + v.variantId + ' · ' + v.name;
+  $('info').append(img, t);
+}
+$('load').onclick = load; load();
+</script>
+</body>
+</html>
