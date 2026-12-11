@@ -38,7 +38,7 @@
     q.value = ''; add('user', text); history.push({ role: 'user', content: text });
     const btn = f.querySelector('button'); btn.disabled = true;
     try {
-      const res = await fetch('api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      const res = await fetch('api/v1/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ messages: history.slice(-30) }) });
       const data = await res.json();
       if (!res.ok) throw new Error((data.details || [data.message || 'Lỗi']).join(', '));
