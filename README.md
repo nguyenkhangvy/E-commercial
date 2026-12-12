@@ -43,7 +43,7 @@ approval workflows, row locks against double checkout, snapshot of name and pric
 | Security | BCrypt from `spring-security-crypto`, server-side sessions | 7.1 (managed by Spring Boot) |
 | Rate limiting | Bucket4j | 8.23.0 |
 | AI | Google Gemini through its OpenAI-compatible Chat Completions API | model `gemini-3.1-flash-lite` |
-| Frontend | HTML, CSS, JavaScript (`fetch`) served by Spring Boot | – |
+| Frontend | HTML, CSS, JavaScript (`fetch`), light/dark theme with CSS variables, served by Spring Boot | – |
 | Build | Maven Wrapper (`mvnw`) | Maven 3.10.1 |
 
 ## Repository layout
@@ -90,7 +90,8 @@ docs/
    cd backend
    ./mvnw spring-boot:run          # Windows: mvnw.cmd spring-boot:run
    ```
-   The app listens on http://localhost:8081/unigear (API under `/unigear/api/v1`).
+   Open http://localhost:8081/unigear/ : the web UI from `frontend/` is packaged into the jar and served on the
+   same origin as the API (`/unigear/api/v1`). One login page for all roles; a light/dark switch sits bottom right.
 
 ### Environment variables
 

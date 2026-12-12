@@ -8,10 +8,10 @@ async function login(page,key,mode) {
   page.className='live-login';
   const panel=el('section','auth-fields');
   const signup=mode!=='login', seller=key==='seller', registration=mode==='signup';
-  const caption=mode==='setup'?'Thiết lập quản trị viên':signup?(seller?'Đăng ký mở shop':'Tạo tài khoản Customer'):info.title;
+  const caption=mode==='setup'?'Thiết lập quản trị viên':signup?(seller?'Đăng ký mở shop':'Tạo tài khoản Customer'):'Đăng nhập UniGear';
   panel.append(el('h2','',caption),el('p','auth-description',registration
     ? (seller?'Tạo tài khoản SELLER và một cửa hàng • Cần Admin phê duyệt':'Bắt đầu tìm phụ kiện công nghệ phù hợp với bạn')
-    : info.detail));
+    : 'Một tài khoản cho người mua, người bán và quản trị viên. Hệ thống tự mở đúng không gian của bạn.'));
   const fields=[field('email','Email','email'),field('password','Mật khẩu','password')];
   if(signup){
     fields[1].querySelector('input').autocomplete='new-password';fields[1].querySelector('input').minLength=6;
@@ -84,7 +84,6 @@ async function login(page,key,mode) {
       if(local.ok && await local.json()) panel.append(link('Thiết lập quản trị viên','#thiet-lap/admin'));
     } else {
       if(!seller) panel.append(el('p','auth-account-prompt','Chưa có tài khoản?'),link('Tạo tài khoản mua hàng','#dang-ky/customer'));
-      panel.append(link('Đăng ký mở shop','#dang-ky/seller'));
       if(seller){
         const statuses=el('div','auth-status-links');
         statuses.append(link('Hồ sơ chờ duyệt','#ho-so-mo-shop?status=pending'),

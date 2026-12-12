@@ -1,0 +1,34 @@
+/* Light / dark mode with CSS custom properties (variables): every color the pages use comes from the
+   variables below, so switching html[data-theme] repaints the whole UI. The choice is saved in localStorage. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e6e8eb;
+  --muted: #a3acb9;
+  --paper: #0f1720;
+  --line: #2b3542;
+  --green: #1c2733;
+  --card: #17212c;
+}
+html[data-theme="dark"] body,
+html[data-theme="dark"] .design-header,
+html[data-theme="dark"] main { background: var(--paper); color: var(--ink); }
+html[data-theme="dark"] .live-card, html[data-theme="dark"] section.live-card,
+html[data-theme="dark"] .store-card, html[data-theme="dark"] article,
+html[data-theme="dark"] table, html[data-theme="dark"] th, html[data-theme="dark"] td,
+html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] textarea,
+html[data-theme="dark"] details, html[data-theme="dark"] aside, html[data-theme="dark"] .auth-fields {
+  background-color: var(--card); color: var(--ink); border-color: var(--line);
+}
+html[data-theme="dark"] img { opacity: .95; }
+.theme-toggle {
+  position: fixed; right: 16px; bottom: 16px; z-index: 50; min-width: 44px; min-height: 44px;
+  border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px;
+  background: var(--paper); color: var(--ink); box-shadow: 0 4px 14px rgb(0 0 0 / .18);
+}
+html[data-theme="dark"] .design-action:not(.primary),
+html[data-theme="dark"] .design-header nav a,
+html[data-theme="dark"] button:not(.primary):not(.theme-toggle),
+html[data-theme="dark"] .live-row, html[data-theme="dark"] .store-actions a:not(.primary) {
+  background-color: var(--card); color: var(--ink); border-color: var(--line);
+}
+html[data-theme="dark"] .design-header nav a[aria-current="page"] { background-color: #006edb; color: #fff; }

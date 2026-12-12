@@ -64,6 +64,16 @@ public class SellerProductService {
         return productService.toListResponse(productDao.findByStoreIdForSeller(store.getStoreId()));
     }
 
+    // GET one product of my store in any review status (PENDING ones too); a plain read, no row lock
+    public ProductResponse getMine(Long sellerId, Long productId) {
+        Store store = requireStore(sellerId);
+        Product p = productDao.findById(productId);
+        if (p == null || !p.getStoreId().equals(store.getStoreId())) {
+            throw new AppException(HttpStatus.NOT_FOUND, "Product not found");
+        }
+        return productService.getByIdAnyStatus(productId);
+    }
+
     // POST: product + option groups + variants in one go.
     // @Transactional: if one variant is wrong, nothing at all is saved
     @Transactional

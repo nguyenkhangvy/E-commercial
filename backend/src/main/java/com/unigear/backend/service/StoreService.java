@@ -43,6 +43,15 @@ public class StoreService {
         return toResponse(store);
     }
 
+    // The seller's own shop in any status (PENDING / SUSPENDED too), for the seller workspace
+    public StoreResponse getMine(Long ownerId) {
+        Store store = storeDao.findByOwnerId(ownerId);
+        if (store == null) {
+            throw new AppException(HttpStatus.NOT_FOUND, "You do not have a store yet");
+        }
+        return toResponse(store);
+    }
+
     public List<StoreResponse> getByStatus(String status){
         List<Store> storeList = storeDao.findByStatus(status);
         return toListResponse(storeList);
