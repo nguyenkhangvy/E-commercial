@@ -5,6 +5,7 @@ import com.unigear.backend.model.User;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Repository
@@ -47,5 +48,18 @@ public class UserDao {
     public int insert(User u) {
         String sql = "insert into users (role_id, email, password, full_name, phone) values (?,?,?,?,?)";
         return jdbc.update(sql, u.getRoleId(), u.getEmail(), u.getPassword(), u.getFullName(), u.getPhone());
+    }
+
+    // Take money out of the wallet. "balance >= ?" makes sure balance never goes below 0:
+    // if the user does not have enough money, no row is updated and this returns 0
+    public int decreaseBalance(Long userId, BigDecimal amount) {
+        String sql = "update users set balance = balance - ? where user_id = ? and balance >= ?";
+        return jdbc.update(sql, amount, userId, amount);
+    }
+
+    // Put money into the wallet (refund, income, admin top-up)
+    public int increaseBalance(Long userId, BigDecimal amount) {
+        String sql = "update users set balance = balance + ? where user_id = ?";
+        return jdbc.update(sql, amount, userId);
     }
 }
