@@ -191,4 +191,33 @@ public class UserService {
         }
         userDao.updatePassword(userId, encoder.encode(req.getNewPassword()));
     }
+
+    // Admin changes the role of an account. Rules that keep the data consistent:
+    // not your own account; a SELLER who owns a shop stays SELLER (the shop needs an owner);
+    // becoming SELLER goes through seller registration, which also creates the shop.
+    public UserResponse changeRole(Long adminId, Long userId, String newRole, boolean ownsStore) {
+        String target = newRole == null ? "" : newRole.trim().toUpperCase();
+        if (!ROLE_CODES.contains(target)) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "role must be one of " + ROLE_CODES);
+        }
+        if (adminId.equals(userId)) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "You cannot change your own role");
+        }
+        User user = userDao.findById(userId);
+        if (user == null) {
+            throw new AppException(HttpStatus.NOT_FOUND, "User not found");
+        }
+        String current = roleDao.findById(user.getRoleId()).getCode();
+        if (current.equals(target)) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "The account already has role " + target);
+        }
+        if (ownsStore) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "This seller owns a shop; the role cannot change");
+        }
+        if ("SELLER".equals(target)) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "Create sellers with the seller registration (it also creates the shop)");
+        }
+        userDao.updateRole(userId, roleDao.findByCode(target).getRoleId());
+        return toResponse(userDao.findById(userId), target);
+    }
 }
