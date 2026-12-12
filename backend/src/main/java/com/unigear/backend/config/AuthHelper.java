@@ -22,7 +22,6 @@ public class AuthHelper {
         return (Long) userId;
     }
 
-
     // Same as requireUserId, but also checks the role (CUSTOMER, SELLER, ADMIN)
     public static Long requireRole(HttpSession session, String roleCode) {
         Long userId = requireUserId(session);
@@ -31,5 +30,11 @@ public class AuthHelper {
             throw new AppException(HttpStatus.FORBIDDEN, "You do not have permission");
         }
         return userId;
+    }
+
+    // Returns the role of the logged-in user (CUSTOMER, SELLER, ADMIN), or throws 401
+    public static String requireRoleCode(HttpSession session) {
+        requireUserId(session);
+        return (String) session.getAttribute(SESSION_ROLE);
     }
 }
