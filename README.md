@@ -26,7 +26,9 @@ Course project for **IT093IU – Web Application Development**, team **T03**.
 | Admin | Approve / suspend shops, review products (approve, reject, hide), lock / unlock accounts, categories, adjust wallets, follow all orders, resolve complaints with an audited view of the related chat |
 
 Advanced features: **AI sales advisor** (Gemini with function calling over the live catalog, rate limited),
-**in-app messaging** customer ↔ shop (read / unread, idempotent send), **search with filters, sorting and paging**.
+**in-app messaging** customer ↔ shop (read / unread, idempotent send), **image upload** (content check, size
+limits, ownership, storage management), **search with filters, sorting and paging**, and an **automated job** that
+cancels and refunds orders a shop has not confirmed within 48 hours.
 
 Business rules: stock can never go negative, wallet balance can never go negative, money and stock are restored on
 cancellation, order status workflow (PENDING → CONFIRMED → SHIPPING → DELIVERED, or CANCELLED), shop and product
@@ -101,6 +103,8 @@ docs/
 | `OPENAI_BASE_URL` | for the AI advisor | `https://api.openai.com/v1` | `https://generativelanguage.googleapis.com/v1beta/openai` for Gemini |
 | `OPENAI_MODEL` | for the AI advisor | `gpt-4o-mini` | e.g. `gemini-3.1-flash-lite` |
 | `CORS_ALLOWED_ORIGINS` | no | `http://localhost:5173,http://localhost:3000` | only needed if the frontend runs on another origin |
+| `UPLOADS_DIR` | no | `uploads` (relative to where the app starts) | folder for uploaded images |
+| `ORDERS_AUTO_CANCEL_AFTER_HOURS` | no | `48` | unconfirmed orders older than this are cancelled and refunded |
 
 ## Test accounts (from `seed.sql`)
 
@@ -131,6 +135,9 @@ python docs/planning/api-test-complaints.py      # 25 checks: complaints and aud
 python docs/planning/api-test-orders.py          # 21 checks: checkout, wallet, status workflow
 python docs/planning/api-test-review-fixes.py    # 25 checks: lock order, sold-out message, product review
 python docs/planning/api-test-search.py          # 54 checks: search, filters, sorting, paging
+python docs/planning/api-test-upload.py          # 23 checks: image upload, validation, ownership (needs Pillow)
+# start the backend with ORDERS_AUTO_CANCEL_CHECK_EVERY_MS=2000 ORDERS_AUTO_CANCEL_INITIAL_DELAY_MS=2000 first:
+python docs/planning/api-test-auto-cancel.py     # 10 checks: automated cancel + refund, cookie flags
 ```
 
 ## Known limitations

@@ -219,6 +219,20 @@ create table complaint_chat_views (
     foreign key (chat_room_id) references chat_rooms(chat_room_id)
 );
 
+-- Images uploaded by sellers. The file is on disk under a random name; this row remembers who owns it,
+-- so only the owner can use it in a product or delete it.
+create table uploaded_files (
+    file_id       bigint auto_increment primary key,
+    owner_id      bigint not null,
+    file_name     varchar(100) not null unique,      -- random name on disk, e.g. 3f2c...e1.png
+    content_type  varchar(30) not null check (content_type in ('image/jpeg', 'image/png')),
+    size_bytes    int not null check (size_bytes > 0 and size_bytes <= 5242880),
+    width         int not null check (width > 0),
+    height        int not null check (height > 0),
+    created_at    datetime not null default current_timestamp,
+    foreign key (owner_id) references users(user_id)
+);
+
 -- Indexes for the list filters and sorts (search, paging, dashboards). Foreign key columns already get an
 -- index from InnoDB; these composite ones follow the WHERE + ORDER BY of the most used queries.
 create index idx_products_status_created on products (status, created_at);       -- public list: APPROVED, newest
@@ -229,3 +243,4 @@ create index idx_orders_status_created   on orders (status, created_at);        
 create index idx_users_role_status       on users (role_id, status);              -- admin user list filters
 create index idx_wallet_user_created     on wallet_transactions (user_id, created_at); -- wallet history
 create index idx_complaints_status       on complaints (status, created_at);      -- admin complaint queue
+create index idx_uploads_owner_created on uploaded_files (owner_id, created_at);  -- my images, newest
