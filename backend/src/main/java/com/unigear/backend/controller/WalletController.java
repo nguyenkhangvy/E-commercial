@@ -3,6 +3,7 @@ package com.unigear.backend.controller;
 import com.unigear.backend.config.AuthHelper;
 import com.unigear.backend.dto.request.WalletAdjustRequest;
 import com.unigear.backend.dto.response.WalletResponse;
+import com.unigear.backend.service.InsightService;
 import com.unigear.backend.service.WalletService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -15,8 +16,10 @@ import org.springframework.web.bind.annotation.*;
 public class WalletController {
     private static final String ADMIN = "ADMIN";
     private final WalletService walletService;
+    private final InsightService insightService;
 
-    public WalletController(WalletService walletService) {
+    public WalletController(WalletService walletService, InsightService insightService) {
+        this.insightService = insightService;
         this.walletService = walletService;
     }
 
@@ -39,7 +42,9 @@ public class WalletController {
     public ResponseEntity<WalletResponse> adjust(@PathVariable("id") Long id,
                                                  @Valid @RequestBody WalletAdjustRequest req,
                                                  HttpSession session) {
-        AuthHelper.requireRole(session, ADMIN);
-        return ResponseEntity.status(HttpStatus.CREATED).body(walletService.adminAdjust(id, req.getAmount()));
+        Long adminId = AuthHelper.requireRole(session, ADMIN);
+        WalletResponse result = walletService.adminAdjust(id, req.getAmount());
+        insightService.audit(adminId, "WALLET_ADJUST", "USER-" + id, req.getAmount().toPlainString());
+        return ResponseEntity.status(HttpStatus.CREATED).body(result);
     }
 }

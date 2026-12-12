@@ -28,7 +28,9 @@ Course project for **IT093IU – Web Application Development**, team **T03**.
 Advanced features: **AI sales advisor** (Gemini with function calling over the live catalog, rate limited),
 **in-app messaging** customer ↔ shop (read / unread, idempotent send), **image upload** (content check, size
 limits, ownership, storage management), **search with filters, sorting and paging**, and an **automated job** that
-cancels and refunds orders a shop has not confirmed within 48 hours.
+cancels and refunds orders a shop has not confirmed within 48 hours, **1–5 star ratings** after delivery,
+an **audit trail** of admin actions, an admin **wallet ledger** and **email notifications** (order placed,
+shop approved / sent back).
 
 Business rules: stock can never go negative, wallet balance can never go negative, money and stock are restored on
 cancellation, order status workflow (PENDING → CONFIRMED → SHIPPING → DELIVERED, or CANCELLED), shop and product
@@ -104,6 +106,7 @@ docs/
 | `OPENAI_BASE_URL` | for the AI advisor | `https://api.openai.com/v1` | `https://generativelanguage.googleapis.com/v1beta/openai` for Gemini |
 | `OPENAI_MODEL` | for the AI advisor | `gpt-4o-mini` | e.g. `gemini-3.1-flash-lite` |
 | `CORS_ALLOWED_ORIGINS` | no | `http://localhost:5173,http://localhost:3000` | only needed if the frontend runs on another origin |
+| `MAIL_USERNAME` / `MAIL_PASSWORD` | no | empty (email off) | Gmail address + Google App password for order / shop emails |
 | `UPLOADS_DIR` | no | `uploads` (relative to where the app starts) | folder for uploaded images |
 | `ORDERS_AUTO_CANCEL_AFTER_HOURS` | no | `48` | unconfirmed orders older than this are cancelled and refunded |
 
@@ -147,6 +150,7 @@ python docs/planning/api-test-auto-cancel.py     # 10 checks: automated cancel +
 - Payment uses the in-app demo wallet only (no real payment gateway).
 - CSRF protection relies on the session cookie settings; there is no CSRF token yet.
 - Wallet history is not paged; admin wallet adjustments do not store a reason.
+- Returns after delivery are not supported (team scope: no refund flow after delivery).
 - The AI advisor depends on the free Gemini tier and can answer slowly when the service is busy.
 
 ## Documentation

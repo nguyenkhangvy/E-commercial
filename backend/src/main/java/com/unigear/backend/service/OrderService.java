@@ -380,6 +380,7 @@ public class OrderService {
         Product product = productDao.findByIdIncludeDeleted(variant.getProductId());
 
         OrderItemResponse r = new OrderItemResponse();
+        r.setOrderItemId(item.getOrderItemId());
         r.setVariantId(variant.getVariantId());
         r.setProductId(product.getProductId());
         r.setProductName(item.getProductName());
