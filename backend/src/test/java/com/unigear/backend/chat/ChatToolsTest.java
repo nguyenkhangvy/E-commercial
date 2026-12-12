@@ -101,4 +101,19 @@ class ChatToolsTest {
         assertEquals(Map.of("error", "Product not found"), tools.call("get_product", args("{\"productId\":999}")));
         assertEquals(Map.of("error", "Unknown function drop_table"), tools.call("drop_table", args("{}")));
     }
+
+    @Test
+    void variantWithNullPriceDoesNotCrash() {
+        ProductResponse p = product(5, "Webcam", 1, -1);
+        p.getVariants().get(0).setPrice(null);
+        when(products.getById(5L)).thenReturn(p);
+        Map<?, ?> result = (Map<?, ?>) tools.call("get_product", args("{\"productId\":5}"));
+        assertNull(((Map<?, ?>) ((List<?>) result.get("variants")).get(0)).get("price"));
+    }
+
+    @Test
+    void unexpectedExceptionBecomesErrorData() {
+        when(products.getById(anyLong())).thenThrow(new IllegalStateException("db down"));
+        assertEquals(Map.of("error", "tool failed: IllegalStateException"), tools.call("get_product", args("{\"productId\":1}")));
+    }
 }

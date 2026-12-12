@@ -70,7 +70,10 @@ public class ChatTools {
                 default -> Map.of("error", "Unknown function " + name);
             };
         } catch (AppException e) {
-            return Map.of("error", e.getMessage());
+            return Map.of("error", String.valueOf(e.getMessage()));
+        } catch (RuntimeException e) {
+            // never let one bad tool call turn the whole chat answer into a 500
+            return Map.of("error", "tool failed: " + e.getClass().getSimpleName());
         }
     }
 
@@ -81,10 +84,14 @@ public class ChatTools {
         m.put("categoryName", p.getCategoryName());
         m.put("minPrice", p.getMinPrice());
         List<ProductVariantResponse> variants = p.getVariants() == null ? List.of() : p.getVariants();
-        m.put("variants", variants.stream().limit(limit).map(v -> Map.of(
-                "variantName", v.getName(),
-                "price", v.getPrice(),
-                "inStock", v.getStock() != null && v.getStock() > 0)).toList());
+        m.put("variants", variants.stream().limit(limit).map(v -> {
+            // LinkedHashMap accepts null values (Map.of would throw NullPointerException)
+            Map<String, Object> vm = new LinkedHashMap<>();
+            vm.put("variantName", v.getName());
+            vm.put("price", v.getPrice());
+            vm.put("inStock", v.getStock() != null && v.getStock() > 0);
+            return vm;
+        }).toList());
         m.put("moreVariants", Math.max(0, variants.size() - limit));
         return m;
     }

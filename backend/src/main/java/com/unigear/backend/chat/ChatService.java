@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -91,8 +92,14 @@ public class ChatService {
             messages.add(json.convertValue(message, Map.class));
             for (JsonNode call : toolCalls) {
                 String name = call.path("function").path("name").asString();
-                JsonNode args = json.readTree(call.path("function").path("arguments").asString("{}"));
-                Object result = tools.call(name, args);
+                Object result;
+                try {
+                    JsonNode args = json.readTree(call.path("function").path("arguments").asString("{}"));
+                    result = tools.call(name, args);
+                } catch (JacksonException e) {
+                    // the model sometimes sends truncated/invalid JSON arguments: tell it, do not fail the request
+                    result = Map.of("error", "invalid arguments JSON, please call the function again");
+                }
                 Map<String, Object> toolMsg = new LinkedHashMap<>();
                 toolMsg.put("role", "tool");
                 toolMsg.put("tool_call_id", call.path("id").asString());
