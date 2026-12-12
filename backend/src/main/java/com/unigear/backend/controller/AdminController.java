@@ -161,4 +161,15 @@ public class AdminController {
         insightService.audit(adminId, "USER_" + result.getStatus(), "USER-" + id, result.getEmail());
         return ResponseEntity.ok(result);
     }
+
+    // Body {"status": "ADMIN"} or CUSTOMER (StatusRequest's field carries the new role)
+    @PatchMapping("/admin/users/{id}/role")
+    public ResponseEntity<UserResponse> changeUserRole(@PathVariable("id") Long id,
+                                                       @Valid @RequestBody StatusRequest req, HttpSession session) {
+        Long adminId = AuthHelper.requireRole(session, ADMIN);
+        boolean ownsStore = storeService.hasStore(id);
+        UserResponse result = userService.changeRole(adminId, id, req.getStatus(), ownsStore);
+        insightService.audit(adminId, "USER_ROLE_" + result.getRoleCode(), "USER-" + id, result.getEmail());
+        return ResponseEntity.ok(result);
+    }
 }

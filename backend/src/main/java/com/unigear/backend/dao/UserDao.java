@@ -139,4 +139,8 @@ public class UserDao {
         String sql = "update users set password = ? where user_id = ?";
         return jdbc.update(sql, passwordHash, userId);
     }
+
+    public int updateRole(Long userId, int roleId) {
+        return jdbc.update("update users set role_id = ? where user_id = ?", roleId, userId);
+    }
 }

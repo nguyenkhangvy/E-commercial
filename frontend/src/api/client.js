@@ -342,6 +342,8 @@ const ROUTES = [
 
   ['POST', /^shop\/stores\/(\d+)$/, (m, d) => storeAction(m[1], d)],
   ['PUT', /^shop\/stores\/(\d+)\/availability$/, (m, d) => storeAction(m[1], d)],
+  ['PUT', /^shop\/accounts\/(\d+)\/role$/, (m, d) => send('admin/users/' + m[1] + '/role', 'PATCH',
+    {status: d.role}).then(toAccount)],
   ['PUT', /^shop\/accounts\/(\d+)\/status$/, (m, d) => send('admin/users/' + m[1], 'PATCH',
     {status: d.action === 'enable' ? 'ACTIVE' : 'DISABLED'}).then(toAccount)],
   ['GET', /^shop\/admin\/categories$/, () => get('categories').then(list => list.map(c => ({...c,
@@ -364,7 +366,15 @@ const ROUTES = [
   ['DELETE', /^shop\/saved-products\/(\d+)$/, m => saveIds(savedIds().filter(id => id !== Number(m[1])))]
 ];
 
-return async function api(path, method = 'GET', data, signal) {
+// Loading state for every request: while any call is running, <html> gets the "is-loading" class
+// (a progress bar at the top and a busy cursor, see theme.css) and aria-busy for screen readers
+let running = 0;
+function busy(delta) {
+  running = Math.max(0, running + delta);
+  document.documentElement.classList.toggle('is-loading', running > 0);
+  document.documentElement.setAttribute('aria-busy', String(running > 0));
+}
+async function route(path, method, data, signal) {
   const [route, search] = path.split('?');
   const query = new URLSearchParams(search || '');
   if (method === 'POST' && route === 'sessions') return login(null, data, signal);   // one login for all roles
@@ -373,5 +383,9 @@ return async function api(path, method = 'GET', data, signal) {
     if (match) return handler(match, data, signal);
   }
   return notAvailable();
+};
+return async function api(path, method = 'GET', data, signal) {
+  busy(1);
+  try { return await route(path, method, data, signal); } finally { busy(-1); }
 };
 })();
