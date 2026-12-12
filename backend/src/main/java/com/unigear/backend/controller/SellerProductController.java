@@ -6,7 +6,9 @@ import com.unigear.backend.dto.request.ProductUpdateRequest;
 import com.unigear.backend.dto.request.VariantRequest;
 import com.unigear.backend.dto.request.VariantUpdateRequest;
 import com.unigear.backend.dto.response.ProductResponse;
+import com.unigear.backend.dto.response.StoreResponse;
 import com.unigear.backend.service.SellerProductService;
+import com.unigear.backend.service.StoreService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -21,9 +23,25 @@ import java.util.List;
 public class SellerProductController {
     private static final String SELLER = "SELLER";
     private final SellerProductService sellerProductService;
+    private final StoreService storeService;
 
-    public SellerProductController(SellerProductService sellerProductService) {
+    public SellerProductController(SellerProductService sellerProductService, StoreService storeService) {
         this.sellerProductService = sellerProductService;
+        this.storeService = storeService;
+    }
+
+    // My shop, also while it waits for approval (the public /stores/{id} only shows ACTIVE shops)
+    @GetMapping("/stores/me")
+    public ResponseEntity<StoreResponse> myStore(HttpSession session) {
+        Long sellerId = AuthHelper.requireRole(session, SELLER);
+        return ResponseEntity.ok(storeService.getMine(sellerId));
+    }
+
+    // One of my products in any review status (the public /products/{id} only shows APPROVED ones)
+    @GetMapping("/stores/me/products/{id}")
+    public ResponseEntity<ProductResponse> myProduct(@PathVariable("id") Long id, HttpSession session) {
+        Long sellerId = AuthHelper.requireRole(session, SELLER);
+        return ResponseEntity.ok(sellerProductService.getMine(sellerId, id));
     }
 
     // ---------- Products ----------
