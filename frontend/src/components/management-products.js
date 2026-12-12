@@ -58,7 +58,9 @@ function productVariantImage(productName,variant,thumbnail){
   }
   return thumbnail;
 }
-function productOptionPicker(variants,onSelect){
+// labels: the product's own option group names, e.g. ['Phiên bản','Màu sắc'] (from the API)
+function productOptionPicker(variants,onSelect,labels){
+  const [firstLabel,secondLabel]=labels?.length===2?labels:['Phân loại 1','Phân loại 2'];
   const parts=variants.map(variant=>({id:String(variant.variantId),options:variant.name.split(' / ')}));
   if(parts.length<2||parts.some(part=>part.options.length!==2||part.options.some(option=>!option)))return null;
   const element=el('div','product-options');
@@ -67,7 +69,7 @@ function productOptionPicker(variants,onSelect){
     if(!selected)return;
     const [color,connector]=selected.options;
     element.replaceChildren();
-    for(const [index,label,active] of [[0,'Màu',color],[1,'Đầu kết nối',connector]]){
+    for(const [index,label,active] of [[0,firstLabel,color],[1,secondLabel,connector]]){
       const group=el('div','product-option-group'),choices=el('div','product-option-buttons');
       group.setAttribute('role','group');
       group.setAttribute('aria-label',label);
