@@ -48,7 +48,7 @@ function designCategoryMenu(groups = designMenuGroups, onSelect) {
   for (const [label, categories] of Object.entries(groups)) {
     const group = designElement('details', 'design-submenu');
     group.dataset.menuGroup = label === 'Phụ kiện' ? 'accessories' : 'computers';
-    const trigger = designElement('summary', '', (label === 'Phụ kiện' ? 'Phụ kiện máy tính' : label) + '　›');
+    const trigger = designElement('summary', '', 'Tất cả danh mục' + '　›');
     let pointerType;
     trigger.onpointerdown = event => { pointerType = event.pointerType; };
     trigger.onclick = event => {
@@ -64,13 +64,8 @@ function designCategoryMenu(groups = designMenuGroups, onSelect) {
     };
     group.append(trigger);
     const options = designElement('div', 'design-submenu-options');
-    const columns = label === 'Laptop, PC, Tablet'
-      ? ['Laptop', 'PC', 'Tablet'].map(heading => [heading, categories.filter(name => catalogCategoryLabel(name).startsWith(heading + ' '))])
-      : label === 'Phụ kiện'
-        ? [['Chuột & bàn phím', categories.filter(name => ['Chuột', 'Bàn phím'].includes(name))],
-          ['Âm thanh', categories.filter(name => name === 'Tai nghe')],
-          ['Kết nối & góc học tập', categories.filter(name => !['Chuột', 'Bàn phím', 'Tai nghe'].includes(name))]]
-        : [[label, categories]];
+    // One column with the real categories from the API (the old Laptop/PC/Accessories split left empty columns)
+    const columns = [['Danh mục', categories]];
     for (const [heading, names] of columns) {
       const column = designElement('div', 'design-menu-column');
       column.append(designElement('strong', '', heading),
