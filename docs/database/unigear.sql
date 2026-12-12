@@ -233,6 +233,17 @@ create table uploaded_files (
     foreign key (owner_id) references users(user_id)
 );
 
+-- Audit trail: who did which admin action on what, and when
+create table audit_logs (
+    log_id        bigint auto_increment primary key,
+    actor_id      bigint not null,
+    action        varchar(100) not null,               -- e.g. STORE_APPROVED, PRODUCT_REJECTED, WALLET_ADJUST
+    reference_id  varchar(100) not null,               -- e.g. STORE-5, PRODUCT-135, USER-10
+    detail        varchar(500),
+    created_at    datetime not null default current_timestamp,
+    foreign key (actor_id) references users(user_id)
+);
+
 -- Indexes for the list filters and sorts (search, paging, dashboards). Foreign key columns already get an
 -- index from InnoDB; these composite ones follow the WHERE + ORDER BY of the most used queries.
 create index idx_products_status_created on products (status, created_at);       -- public list: APPROVED, newest
@@ -244,3 +255,4 @@ create index idx_users_role_status       on users (role_id, status);            
 create index idx_wallet_user_created     on wallet_transactions (user_id, created_at); -- wallet history
 create index idx_complaints_status       on complaints (status, created_at);      -- admin complaint queue
 create index idx_uploads_owner_created on uploaded_files (owner_id, created_at);  -- my images, newest
+create index idx_audit_created on audit_logs (created_at);                       -- newest first

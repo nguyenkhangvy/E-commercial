@@ -12,6 +12,8 @@ import com.unigear.backend.dto.response.ProductResponse;
 import com.unigear.backend.dto.response.StoreResponse;
 import com.unigear.backend.dto.response.UserResponse;
 import com.unigear.backend.service.CategoryService;
+import com.unigear.backend.service.InsightService;
+import com.unigear.backend.service.MailService;
 import com.unigear.backend.service.OrderService;
 import com.unigear.backend.service.ProductService;
 import com.unigear.backend.service.StoreService;
@@ -34,9 +36,14 @@ public class AdminController {
     private final UserService userService;
     private final ProductService productService;
     private final OrderService orderService;
+    private final InsightService insightService;
+    private final MailService mailService;
 
     public AdminController(CategoryService categoryService, StoreService storeService, UserService userService,
-                           ProductService productService, OrderService orderService) {
+                           ProductService productService, OrderService orderService,
+                           InsightService insightService, MailService mailService) {
+        this.insightService = insightService;
+        this.mailService = mailService;
         this.categoryService = categoryService;
         this.storeService = storeService;
         this.userService = userService;
@@ -81,29 +88,36 @@ public class AdminController {
     @PatchMapping("/admin/products/{id}")
     public ResponseEntity<ProductResponse> changeProductStatus(@PathVariable("id") Long id,
                                                                @Valid @RequestBody StatusRequest req, HttpSession session) {
-        AuthHelper.requireRole(session, ADMIN);
-        return ResponseEntity.ok(productService.changeStatus(id, req.getStatus()));
+        Long adminId = AuthHelper.requireRole(session, ADMIN);
+        ProductResponse result = productService.changeStatus(id, req.getStatus());
+        insightService.audit(adminId, "PRODUCT_" + result.getStatus(), "PRODUCT-" + id, result.getName());
+        return ResponseEntity.ok(result);
     }
 
     // ---------- Categories ----------
 
     @PostMapping("/categories")
     public ResponseEntity<CategoryResponse> createCategory(@Valid @RequestBody CategoryRequest req, HttpSession session) {
-        AuthHelper.requireRole(session, ADMIN);
-        return ResponseEntity.status(HttpStatus.CREATED).body(categoryService.create(req.getName()));
+        Long adminId = AuthHelper.requireRole(session, ADMIN);
+        CategoryResponse result = categoryService.create(req.getName());
+        insightService.audit(adminId, "CATEGORY_CREATED", "CATEGORY-" + result.getCategoryId(), req.getName());
+        return ResponseEntity.status(HttpStatus.CREATED).body(result);
     }
 
     @PutMapping("/categories/{id}")
     public ResponseEntity<CategoryResponse> updateCategory(@PathVariable("id") Long id,
                                                            @Valid @RequestBody CategoryRequest req, HttpSession session) {
-        AuthHelper.requireRole(session, ADMIN);
-        return ResponseEntity.ok(categoryService.update(id, req.getName()));
+        Long adminId = AuthHelper.requireRole(session, ADMIN);
+        CategoryResponse result = categoryService.update(id, req.getName());
+        insightService.audit(adminId, "CATEGORY_UPDATED", "CATEGORY-" + id, req.getName());
+        return ResponseEntity.ok(result);
     }
 
     @DeleteMapping("/categories/{id}")
     public ResponseEntity<Void> deleteCategory(@PathVariable("id") Long id, HttpSession session) {
-        AuthHelper.requireRole(session, ADMIN);
+        Long adminId = AuthHelper.requireRole(session, ADMIN);
         categoryService.delete(id);
+        insightService.audit(adminId, "CATEGORY_DELETED", "CATEGORY-" + id, null);
         return ResponseEntity.noContent().build();
     }
 
@@ -119,8 +133,11 @@ public class AdminController {
     @PatchMapping("/admin/stores/{id}")
     public ResponseEntity<StoreResponse> changeStoreStatus(@PathVariable("id") Long id,
                                                            @Valid @RequestBody StatusRequest req, HttpSession session) {
-        AuthHelper.requireRole(session, ADMIN);
-        return ResponseEntity.ok(storeService.changeStatus(id, req.getStatus()));
+        Long adminId = AuthHelper.requireRole(session, ADMIN);
+        StoreResponse result = storeService.changeStatus(id, req.getStatus());
+        insightService.audit(adminId, "STORE_" + result.getStatus(), "STORE-" + id, result.getName());
+        mailService.storeDecision(id, result.getName(), "ACTIVE".equals(result.getStatus()));
+        return ResponseEntity.ok(result);
     }
 
     // ---------- Users ----------
@@ -140,6 +157,8 @@ public class AdminController {
     public ResponseEntity<UserResponse> changeUserStatus(@PathVariable("id") Long id,
                                                          @Valid @RequestBody StatusRequest req, HttpSession session) {
         Long adminId = AuthHelper.requireRole(session, ADMIN);
-        return ResponseEntity.ok(userService.changeStatus(adminId, id, req.getStatus()));
+        UserResponse result = userService.changeStatus(adminId, id, req.getStatus());
+        insightService.audit(adminId, "USER_" + result.getStatus(), "USER-" + id, result.getEmail());
+        return ResponseEntity.ok(result);
     }
 }

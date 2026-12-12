@@ -5,6 +5,7 @@ import com.unigear.backend.dto.request.OrderFilter;
 import com.unigear.backend.dto.request.OrderRequest;
 import com.unigear.backend.dto.request.StatusRequest;
 import com.unigear.backend.dto.response.OrderResponse;
+import com.unigear.backend.service.MailService;
 import com.unigear.backend.service.OrderService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -18,8 +19,10 @@ import java.util.List;
 @RequestMapping("/api/v1/orders")
 public class OrderController {
     private final OrderService orderService;
+    private final MailService mailService;
 
-    public OrderController(OrderService orderService) {
+    public OrderController(OrderService orderService, MailService mailService) {
+        this.mailService = mailService;
         this.orderService = orderService;
     }
 
@@ -28,7 +31,11 @@ public class OrderController {
     public ResponseEntity<List<OrderResponse>> placeOrder(@Valid @RequestBody OrderRequest req,
                                                           HttpSession session) {
         Long userId = AuthHelper.requireRole(session, "CUSTOMER");
-        return ResponseEntity.status(HttpStatus.CREATED).body(orderService.placeOrder(userId, req));
+        List<OrderResponse> orders = orderService.placeOrder(userId, req);
+        for (OrderResponse o : orders) {
+            mailService.orderPlaced(userId, o.getOrderId());   // after the transaction committed
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(orders);
     }
 
     // Customer: my orders. Seller: orders of my store.
