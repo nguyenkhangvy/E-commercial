@@ -1,5 +1,10 @@
 package com.unigear.backend.service;
 
+import com.unigear.backend.dto.request.StoreProfileRequest;
+import com.unigear.backend.dto.request.StoreRegistrationRequest;
+import com.unigear.backend.dto.response.UserResponse;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.unigear.backend.dao.StoreDao;
 import com.unigear.backend.dto.response.StoreResponse;
 import com.unigear.backend.exception.AppException;
@@ -86,7 +91,7 @@ public class StoreService {
 
     // Allowed: PENDING -> ACTIVE (approve), ACTIVE -> SUSPENDED (lock), SUSPENDED -> ACTIVE (unlock)
     private static final Map<String, Set<String>> STORE_TRANSITIONS = Map.of(
-            "PENDING", Set.of("ACTIVE"),
+            "PENDING", Set.of("ACTIVE", "SUSPENDED"),     // approve, or send back for more information
             "ACTIVE", Set.of("SUSPENDED"),
             "SUSPENDED", Set.of("ACTIVE"));
 
@@ -103,5 +108,24 @@ public class StoreService {
         storeDao.updateStatus(storeId, target);
         store.setStatus(target);
         return toResponse(store);
+    }
+
+    // Seller sign-up (status PENDING, waits for the admin) or admin creating a seller (status ACTIVE).
+    // One transaction: if the shop cannot be saved, the account is not created either.
+    @Transactional
+    public StoreResponse registerSeller(StoreRegistrationRequest req, String status, UserService userService) {
+        UserResponse seller = userService.register(req.getAccount(), "SELLER");
+        storeDao.insert(seller.getUserId(), req.getName().trim(), req.getPhone(), req.getAddress().trim(), status);
+        return toResponse(storeDao.findByOwnerId(seller.getUserId()));
+    }
+
+    // Seller edits the profile of his/her own shop
+    public StoreResponse updateMine(Long ownerId, StoreProfileRequest req) {
+        Store store = storeDao.findByOwnerId(ownerId);
+        if (store == null) {
+            throw new AppException(HttpStatus.NOT_FOUND, "You do not have a store yet");
+        }
+        storeDao.updateProfile(store.getStoreId(), req.getName().trim(), req.getPhone(), req.getAddress().trim());
+        return toResponse(storeDao.findById(store.getStoreId()));
     }
 }

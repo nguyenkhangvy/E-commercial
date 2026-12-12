@@ -84,6 +84,7 @@ async function login(page,key,mode) {
       if(local.ok && await local.json()) panel.append(link('Thiết lập quản trị viên','#thiet-lap/admin'));
     } else {
       if(!seller) panel.append(el('p','auth-account-prompt','Chưa có tài khoản?'),link('Tạo tài khoản mua hàng','#dang-ky/customer'));
+      panel.append(link('Đăng ký mở shop','#dang-ky/seller'));
       if(seller){
         const statuses=el('div','auth-status-links');
         statuses.append(link('Hồ sơ chờ duyệt','#ho-so-mo-shop?status=pending'),
