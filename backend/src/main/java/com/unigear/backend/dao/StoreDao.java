@@ -48,4 +48,25 @@ public class StoreDao {
         String sql = "select * from stores where status = ? order by store_id desc";
         return jdbc.query(sql, new StoreRowMapper(), status);
     }
+
+    public List<Store> findAll() {
+        String sql = "select * from stores order by store_id desc";
+        return jdbc.query(sql, new StoreRowMapper());
+    }
+
+    public int updateStatus(Long storeId, String status) {
+        String sql = "update stores set status = ? where store_id = ?";
+        return jdbc.update(sql, status, storeId);
+    }
+
+    // New shop row (seller sign-up or admin); status PENDING waits for admin approval
+    public int insert(Long ownerId, String name, String phone, String address, String status) {
+        String sql = "insert into stores(owner_id, name, phone, store_address, status) values (?,?,?,?,?)";
+        return jdbc.update(sql, ownerId, name, phone, address, status);
+    }
+
+    public int updateProfile(Long storeId, String name, String phone, String address) {
+        String sql = "update stores set name = ?, phone = ?, store_address = ? where store_id = ?";
+        return jdbc.update(sql, name, phone, address, storeId);
+    }
 }
