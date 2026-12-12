@@ -36,13 +36,18 @@ public class UserService {
     }
 
     public UserResponse register(RegisterRequest req) {
+        return register(req, "CUSTOMER");
+    }
+
+    // Create an account with a given role (CUSTOMER from the sign-up page; SELLER / CUSTOMER from the admin)
+    public UserResponse register(RegisterRequest req, String roleCode) {
         if (userDao.findByEmail(req.getEmail()) != null) {
             throw new AppException (HttpStatus.CONFLICT, "Email already exists");
         }
 
-        Role customer = roleDao.findByCode("CUSTOMER");
+        Role customer = roleDao.findByCode(roleCode);
         if (customer == null) {
-            throw new AppException(HttpStatus.INTERNAL_SERVER_ERROR ,"Role CUSTOMER not found");
+            throw new AppException(HttpStatus.BAD_REQUEST, "Unknown role " + roleCode);
         }
 
         //DTO -> entity

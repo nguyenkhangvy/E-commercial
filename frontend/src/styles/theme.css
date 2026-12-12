@@ -2,12 +2,12 @@
    variables below, so switching html[data-theme] repaints the whole UI. The choice is saved in localStorage. */
 html[data-theme="dark"] {
   color-scheme: dark;
-  --ink: #e6e8eb;
-  --muted: #a3acb9;
-  --paper: #0f1720;
-  --line: #2b3542;
-  --green: #1c2733;
-  --card: #17212c;
+  --ink: #f3f4f6;
+  --muted: #cbd5e1;
+  --paper: #111827;
+  --line: #4b5563;
+  --green: #374151;
+  --card: #1f2937;
 }
 html[data-theme="dark"] body,
 html[data-theme="dark"] .design-header,
@@ -32,3 +32,32 @@ html[data-theme="dark"] .live-row, html[data-theme="dark"] .store-actions a:not(
   background-color: var(--card); color: var(--ink); border-color: var(--line);
 }
 html[data-theme="dark"] .design-header nav a[aria-current="page"] { background-color: #006edb; color: #fff; }
+
+/* Higher contrast in dark mode: every text uses the light ink, links and notes stay readable */
+html[data-theme="dark"] body, html[data-theme="dark"] p, html[data-theme="dark"] small,
+html[data-theme="dark"] span, html[data-theme="dark"] label, html[data-theme="dark"] h1,
+html[data-theme="dark"] h2, html[data-theme="dark"] h3, html[data-theme="dark"] strong,
+html[data-theme="dark"] td, html[data-theme="dark"] th { color: var(--ink); }
+html[data-theme="dark"] .store-catalog-note, html[data-theme="dark"] .design-home-heading p { color: var(--muted); }
+html[data-theme="dark"] select, html[data-theme="dark"] option, html[data-theme="dark"] input {
+  background-color: #111827; color: var(--ink); border: 1px solid var(--line);
+}
+html[data-theme="dark"] .desktop-home-filters, html[data-theme="dark"] .catalog-filters > form { background: var(--card); }
+html[data-theme="dark"] .design-price { color: #fb923c; }
+
+/* Filter panel: the "Bộ lọc" button sits at the right edge, so the panel opens towards the left
+   (it used to open to the right and run off the screen) */
+.catalog-filters > form {
+  left: auto !important; right: 0 !important; z-index: 40; width: min(340px, 92vw);
+  max-height: 75vh; overflow: auto; box-shadow: 0 12px 32px rgb(0 0 0 / .22); border-radius: 12px;
+}
+.catalog-filters > summary { white-space: nowrap; }
+.catalog-filters > summary::after { content: " ▾"; }
+.catalog-filters > form { display: grid !important; grid-template-columns: 1fr !important; gap: 12px; padding: 16px; }
+.catalog-filters > form > * { grid-column: 1 / -1 !important; width: 100%; min-width: 0; }
+.catalog-filters > form label { display: grid; gap: 6px; font-weight: 600; }
+.catalog-filters > form :is(select, input) { width: 100%; min-height: 40px; }
+html[data-theme="dark"] :is(input, select, textarea, summary, .catalog-categories summary, details > summary) {
+  background-color: #111827 !important; color: var(--ink) !important; border-color: var(--line) !important;
+}
+html[data-theme="dark"] summary.design-action.primary, html[data-theme="dark"] .primary { background-color: #006edb !important; color: #fff !important; }

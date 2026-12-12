@@ -237,7 +237,7 @@ async function productVisibility(id, data) {
   if (data?.action === 'hide') { await send('products/' + id, 'DELETE'); return null; }
   return notAvailable();
 }
-const STORE_ACTIONS = {approve: 'ACTIVE', activate: 'ACTIVE', open: 'ACTIVE', reopen: 'ACTIVE', enable: 'ACTIVE',
+const STORE_ACTIONS = {reject: 'SUSPENDED', approve: 'ACTIVE', activate: 'ACTIVE', open: 'ACTIVE', reopen: 'ACTIVE', enable: 'ACTIVE',
   suspend: 'SUSPENDED', close: 'SUSPENDED', disable: 'SUSPENDED', lock: 'SUSPENDED'};
 function storeAction(id, data) {
   const status = STORE_ACTIONS[data?.action];
@@ -260,6 +260,10 @@ async function claims() {
   if (role === 'SELLER') return [];
   return (await get(role === 'ADMIN' ? 'admin/complaints' : 'complaints')).map(toClaim);
 }
+
+const savedKey = () => 'unigear-saved:' + (typeof account !== 'undefined' && account?.id || 'guest');
+const savedIds = () => JSON.parse(localStorage.getItem(savedKey()) || '[]');
+const saveIds = ids => { localStorage.setItem(savedKey(), JSON.stringify(ids)); return null; };
 
 // ---------- routes: [method, pattern, handler(match, data, signal)] ----------
 const ROUTES = [
@@ -342,7 +346,17 @@ const ROUTES = [
   ['POST', /^shop\/admin\/categories$/, (m, d) => send('categories', 'POST', {name: d.name})],
   ['PUT', /^shop\/admin\/categories\/(\d+)$/, (m, d) => send('categories/' + m[1], 'PUT', {name: d.name})],
   ['GET', /^shop\/admin\/(ledger|audit|mail-templates)$/, () => []],
-  ['GET', /^shop\/saved-products$/, () => []]
+  ['POST', /^shop\/seller$/, (m, d) => send('stores/register', 'POST', {account: d.account, name: d.name,
+    phone: d.phone, address: d.address}).then(toStore)],
+  ['POST', /^shop\/admin\/customers$/, (m, d) => send('admin/users', 'POST', d).then(toAccount)],
+  ['POST', /^shop\/admin\/sellers$/, (m, d) => send('admin/sellers', 'POST', {account: d.account, name: d.name,
+    phone: d.phone, address: d.address}).then(toStore)],
+  ['PUT', /^shop\/store-profile$/, (m, d) => send('stores/me', 'PUT', {name: d.name, phone: d.phone,
+    address: d.address}).then(toStore)],
+  // Saved products ("Mục đã lưu") are kept in this browser (localStorage), per account
+  ['GET', /^shop\/saved-products$/, () => savedIds()],
+  ['PUT', /^shop\/saved-products\/(\d+)$/, m => saveIds([...new Set([...savedIds(), Number(m[1])])])],
+  ['DELETE', /^shop\/saved-products\/(\d+)$/, m => saveIds(savedIds().filter(id => id !== Number(m[1])))]
 ];
 
 return async function api(path, method = 'GET', data, signal) {
