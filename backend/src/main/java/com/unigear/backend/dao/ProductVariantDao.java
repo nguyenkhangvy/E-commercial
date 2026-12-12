@@ -58,6 +58,15 @@ public class ProductVariantDao{
         return jdbc.update(sql, quantity, variantId, quantity);
     }
 
+    // Current stock read with "for update" (a locking read). Inside a transaction a plain SELECT returns the
+    // transaction's snapshot, which can be old; a locking read always returns the newest committed row.
+    // placeOrder uses it to tell the customer how many are really left.
+    public int findStockForUpdate(Long variantId) {
+        String sql = "select stock from product_variants where variant_id = ? for update";
+        List<Integer> rows = jdbc.queryForList(sql, Integer.class, variantId);
+        return rows.isEmpty() ? 0 : rows.get(0);
+    }
+
     // Put items back into stock (when an order is cancelled)
     public int increaseStock(Long variantId, int quantity) {
         String sql = "update product_variants set stock = stock + ? where variant_id = ?";
