@@ -204,5 +204,3 @@ function buildStoreEntrance(currentAccount, sellerDestination = '#quan-ly') {
   back.classList.add('store-guide-back');
   guide.append(back);
 }
-
-

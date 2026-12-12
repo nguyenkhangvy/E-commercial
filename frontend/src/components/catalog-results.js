@@ -102,4 +102,3 @@ function discoveryCards(ids, sort) {
   return entries.map(({id, variant, cardViews, cardStars}) =>
     createDesignCard(id, false, {variant, discovery: true, cardViews, cardStars}));
 }
-

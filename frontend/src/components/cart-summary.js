@@ -136,4 +136,3 @@ function renderDesignBag(lines, rows) {
     designElement('span', 'desktop-bag-checkout-label', `Thanh toán (${units} sản phẩm)`),
     designElement('span', 'mobile-bag-checkout-label', 'Tiếp tục thanh toán'));
 }
-

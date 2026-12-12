@@ -150,4 +150,3 @@ function desktopHomeFilters() {
   });
   return form;
 }
-

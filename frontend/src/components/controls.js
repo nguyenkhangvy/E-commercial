@@ -95,4 +95,3 @@ async function confirmCatalogDisable(title, description, confirmLabel = 'VÃ´ hiá
   if (dialog.returnValue !== 'confirm' || location.hash !== sourcePage) return false;
   return needsReason ? field.value.trim() : true;
 }
-

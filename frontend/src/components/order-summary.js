@@ -61,4 +61,3 @@ function renderDesignOrder([id, shop, product, units, status, refundAmount]) {
   card.append(foot);
   return card;
 }
-

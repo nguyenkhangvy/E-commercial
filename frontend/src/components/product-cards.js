@@ -135,4 +135,3 @@ function createDesignCard(id, featured, {variant = '', discovery = false, cardVi
   }
   return card;
 }
-
