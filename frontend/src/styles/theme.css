@@ -85,3 +85,10 @@ html.is-loading body::before {
 }
 html.is-loading, html.is-loading * { cursor: progress; }
 @keyframes unigear-loading { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+.ai-advisor-link {
+  position: fixed; right: 16px; bottom: 72px; z-index: 50; min-height: 44px; display: inline-flex;
+  align-items: center; padding: 10px 16px; border-radius: 999px; background: #ea580c; color: #fff;
+  font-weight: 600; text-decoration: none; box-shadow: 0 4px 14px rgb(0 0 0 / .22);
+}
+.ai-advisor-link:hover, .ai-advisor-link:focus-visible { background: #c2410c; }

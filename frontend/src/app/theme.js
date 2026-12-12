@@ -24,6 +24,13 @@
       apply(next);
     };
     document.body.append(button);
+    // Entry to the AI sales advisor (chat.html, Gemini with function calling over the live catalog)
+    const advisor = document.createElement('a');
+    advisor.href = 'chat.html';
+    advisor.className = 'ai-advisor-link';
+    advisor.textContent = 'Tư vấn AI';
+    advisor.setAttribute('aria-label', 'Mở trợ lý tư vấn mua hàng bằng AI');
+    document.body.append(advisor);
     apply(root.dataset.theme);
   });
 })();
