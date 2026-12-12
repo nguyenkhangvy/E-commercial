@@ -14,8 +14,9 @@ public class CartItemDao {
         this.jdbc = jdbc;
     }
 
+    // Always in variant_id order: checkout locks the variant rows in this order (see OrderService.placeOrder)
     public List<CartItem> findByUserId(Long userId){
-        String sql = "select * from cart_items where user_id = ?";
+        String sql = "select * from cart_items where user_id = ? order by variant_id";
         return jdbc.query(sql, new CartItemRowMapper(), userId);
     }
 

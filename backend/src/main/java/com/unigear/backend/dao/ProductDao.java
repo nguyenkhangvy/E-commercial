@@ -98,6 +98,24 @@ public class ProductDao {
         return jdbc.update(sql, productId);
     }
 
+    // Admin review list: products of every store, newest first, optionally only one status. Deleted ones are left out.
+    public List<Product> findAllForAdmin(String status) {
+        if (status == null) {
+            String sql = "select * from products where deleted_at is null order by created_at desc, product_id desc";
+            return jdbc.query(sql, new ProductRowMapper());
+        }
+        String sql = "select * from products where deleted_at is null and status = ? "
+                + "order by created_at desc, product_id desc";
+        return jdbc.query(sql, new ProductRowMapper(), status);
+    }
+
+    // Change the review status only if it is still "from": when two admins click at the same time,
+    // the second UPDATE finds a different status, changes 0 rows and the service answers 409
+    public int updateStatus(Long productId, String from, String to) {
+        String sql = "update products set status = ? where product_id = ? and status = ? and deleted_at is null";
+        return jdbc.update(sql, to, productId, from);
+    }
+
     // Seller's own product list: every status (PENDING, APPROVED, REJECTED, HIDDEN), but not deleted ones
     public List<Product> findByStoreIdForSeller(Long storeId) {
         String sql = "select * from products where store_id = ? and deleted_at is null "

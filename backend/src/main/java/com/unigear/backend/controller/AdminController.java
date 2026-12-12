@@ -4,9 +4,11 @@ import com.unigear.backend.config.AuthHelper;
 import com.unigear.backend.dto.request.CategoryRequest;
 import com.unigear.backend.dto.request.StatusRequest;
 import com.unigear.backend.dto.response.CategoryResponse;
+import com.unigear.backend.dto.response.ProductResponse;
 import com.unigear.backend.dto.response.StoreResponse;
 import com.unigear.backend.dto.response.UserResponse;
 import com.unigear.backend.service.CategoryService;
+import com.unigear.backend.service.ProductService;
 import com.unigear.backend.service.StoreService;
 import com.unigear.backend.service.UserService;
 import jakarta.servlet.http.HttpSession;
@@ -25,11 +27,38 @@ public class AdminController {
     private final CategoryService categoryService;
     private final StoreService storeService;
     private final UserService userService;
+    private final ProductService productService;
 
-    public AdminController(CategoryService categoryService, StoreService storeService, UserService userService) {
+    public AdminController(CategoryService categoryService, StoreService storeService, UserService userService,
+                           ProductService productService) {
         this.categoryService = categoryService;
         this.storeService = storeService;
         this.userService = userService;
+        this.productService = productService;
+    }
+
+    // ---------- Products (review) ----------
+
+    @GetMapping("/admin/products")
+    public ResponseEntity<List<ProductResponse>> listProducts(@RequestParam(name = "status", required = false) String status,
+                                                              HttpSession session) {
+        AuthHelper.requireRole(session, ADMIN);
+        return ResponseEntity.ok(productService.adminList(status));
+    }
+
+    // Detail of any product, also PENDING ones (the public /products/{id} only shows APPROVED products)
+    @GetMapping("/admin/products/{id}")
+    public ResponseEntity<ProductResponse> getProduct(@PathVariable("id") Long id, HttpSession session) {
+        AuthHelper.requireRole(session, ADMIN);
+        return ResponseEntity.ok(productService.getByIdAnyStatus(id));
+    }
+
+    // Body {"status": "APPROVED"} or REJECTED / HIDDEN
+    @PatchMapping("/admin/products/{id}")
+    public ResponseEntity<ProductResponse> changeProductStatus(@PathVariable("id") Long id,
+                                                               @Valid @RequestBody StatusRequest req, HttpSession session) {
+        AuthHelper.requireRole(session, ADMIN);
+        return ResponseEntity.ok(productService.changeStatus(id, req.getStatus()));
     }
 
     // ---------- Categories ----------

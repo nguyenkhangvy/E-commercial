@@ -31,8 +31,8 @@ import java.util.Set;
 /** Seller manages the products of his/her own store. The store always comes from the session, never from the URL. */
 @Service
 public class SellerProductService {
-    // No admin product review in this project: a seller's product is visible right away
-    private static final String NEW_PRODUCT_STATUS = "APPROVED";
+    // A new product waits for admin review (PATCH /api/v1/admin/products/{id}); customers see it once APPROVED
+    private static final String NEW_PRODUCT_STATUS = "PENDING";
     // Same label ProductVariantDao gives a variant that has no options
     private static final String DEFAULT_VARIANT_LABEL = "Tiêu chuẩn";
 
@@ -118,7 +118,7 @@ public class SellerProductService {
             insertVariant(productId, options, v, usedKeys, false);
         }
 
-        return productService.getById(productId);
+        return productService.getByIdAnyStatus(productId);   // the seller sees it while it is PENDING too
     }
 
     // PUT: change the product information. Variants are changed with their own API
@@ -132,8 +132,12 @@ public class SellerProductService {
         p.setDescription(req.getDescription());
         p.setThumbnailUrl(req.getThumbnailUrl());
         productDao.update(p);
+        // A rejected product goes back to the review queue once the seller has fixed it
+        if ("REJECTED".equals(p.getStatus())) {
+            productDao.updateStatus(productId, "REJECTED", "PENDING");
+        }
 
-        return productService.getById(productId);
+        return productService.getByIdAnyStatus(productId);   // the seller sees it while it is PENDING too
     }
 
     // DELETE: soft delete the product and all of its variants
@@ -155,7 +159,7 @@ public class SellerProductService {
         Set<String> usedKeys = new HashSet<>(optionDao.findVariantValueKeys(productId));
 
         insertVariant(productId, optionDao.findByProductId(productId), req, usedKeys, true);
-        return productService.getById(productId);
+        return productService.getByIdAnyStatus(productId);   // the seller sees it while it is PENDING too
     }
 
     // PUT: change price / stock / image of one variant
@@ -169,7 +173,7 @@ public class SellerProductService {
         v.setImageUrl(req.getImageUrl());
         variantDao.update(v);
 
-        return productService.getById(productId);
+        return productService.getByIdAnyStatus(productId);   // the seller sees it while it is PENDING too
     }
 
     // DELETE: soft delete one variant. The last variant cannot be deleted (delete the product instead).
