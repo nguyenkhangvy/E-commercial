@@ -63,4 +63,15 @@ check('customer poll afterId -> chỉ nhận tin mới', [(m['content'], m['mine
 check('customer1 thấy preview tin cuối', [c['lastMessage'] for c in call(c1, 'GET', '/conversations')[1] if c['chatRoomId'] == rid], ['Dạ còn hàng ạ'])
 code, page = call(c1, 'GET', f"/conversations/{rid}/messages?beforeId={rep['messageId']}&limit=2")
 check('phân trang beforeId + limit=2', len(page), 2)
+# Lost response: the server saved the message but the browser never got the reply.
+# Polling shows it, then the user presses Retry with the SAME clientMessageId -> still one message.
+lost = str(uuid.uuid4())
+last = call(c1, 'GET', f'/conversations/{rid}/messages')[1][-1]['messageId']
+call(c1, 'POST', f'/conversations/{rid}/messages', msg('Tin bị mất phản hồi', lost))          # response "lost"
+polled = call(c1, 'GET', f'/conversations/{rid}/messages?afterId={last}')[1]
+check('poll thấy tin trước khi bấm Thử lại', [m['content'] for m in polled], ['Tin bị mất phản hồi'])
+code, retry = call(c1, 'POST', f'/conversations/{rid}/messages', msg('Tin bị mất phản hồi', lost))
+check('Thử lại cùng clientMessageId -> 200, cùng messageId', (code, retry['messageId']), (200, polled[0]['messageId']))
+check('poll tiếp: không có tin trùng', call(c1, 'GET', f"/conversations/{rid}/messages?afterId={polled[0]['messageId']}")[1], [])
+check('cả lịch sử chỉ có 1 bản', sum(1 for m in call(c1, 'GET', f'/conversations/{rid}/messages?limit=100')[1] if m['clientMessageId'] == lost), 1)
 print(f'\n{ok} passed, {fail} failed')
