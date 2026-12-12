@@ -1,0 +1,14 @@
+[Unit]
+Description=UniGear (Spring Boot)
+After=network.target mysql.service
+
+[Service]
+User=ubuntu
+WorkingDirectory=/opt/unigear
+EnvironmentFile=/etc/unigear.env
+ExecStart=/usr/bin/java -Xms256m -Xmx512m -jar /opt/unigear/backend-0.0.1-SNAPSHOT.jar
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

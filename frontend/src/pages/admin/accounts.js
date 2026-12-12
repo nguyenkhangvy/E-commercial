@@ -142,7 +142,7 @@ async function adminProductPage(page,data,query){
     return;
   }
   const path='shop/management/products/'+id;
-  const {product,variants}=await api(path);
+  const {product,variants,options:groups}=await api(path);
   const available=variants.filter(v=>!v.deleted_at);
   const selected=available.find(v=>[String(v.variant_id),v.name.replaceAll(' / ',' • ')].includes(query.get('variant')))||available[0];
   const selector=selected?{variant:selected.variant_id}:{};
@@ -167,7 +167,7 @@ async function adminProductPage(page,data,query){
     image.append(el('p','',variantLabel),el('div',selected.stock>0?'receipt-notice':'rating-notice',selected.stock>0?'CÒN HÀNG':'TẠM HẾT HÀNG'));
     info.append(el('p','store-catalog-note','Giá bán'),el('strong','design-price seller-variant-price',currency(selected.price)));
     const choose=key=>{location.hash=productUrl({variant:key});};
-    const picker=productOptionPicker(available.map(v=>({variantId:v.variant_id,name:v.name})),choose);
+    const picker=productOptionPicker(available.map(v=>({variantId:v.variant_id,name:v.name})),choose,(groups||[]).map(o=>o.name));
     if(picker){picker.update(selected.variant_id);info.append(picker.element);}
     else if(available.length>1){
       const menu=selectField('variant','Phân loại',available.map(v=>[v.variant_id,v.name]));
