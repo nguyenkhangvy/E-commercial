@@ -242,4 +242,3 @@ function renderDesignDetail(item, unavailable = false) {
   heading.focus({preventScroll: true});
   window.scrollTo(0, 0);
 }
-

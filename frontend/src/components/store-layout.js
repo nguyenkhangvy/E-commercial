@@ -98,4 +98,3 @@ function initStorefrontLayout() {
   count.id = 'design-order-count';
   byId('orders-title').after(count);
 }
-
