@@ -1,6 +1,7 @@
 package com.unigear.backend.controller;
 
 import com.unigear.backend.config.AuthHelper;
+import com.unigear.backend.dto.request.OrderFilter;
 import com.unigear.backend.dto.request.OrderRequest;
 import com.unigear.backend.dto.request.StatusRequest;
 import com.unigear.backend.dto.response.OrderResponse;
@@ -30,12 +31,17 @@ public class OrderController {
         return ResponseEntity.status(HttpStatus.CREATED).body(orderService.placeOrder(userId, req));
     }
 
-    // Customer: my orders. Seller: orders of my store
+    // Customer: my orders. Seller: orders of my store.
+    // ?status=&from=2026-12-01&to=2026-12-31&minTotal=&maxTotal=&q=&storeId=&sort=total:desc&page=1&size=20
     @GetMapping
-    public ResponseEntity<List<OrderResponse>> getMyOrders(HttpSession session) {
+    public ResponseEntity<List<OrderResponse>> getMyOrders(OrderFilter filter,
+                                                           @RequestParam(name = "page", required = false) Integer page,
+                                                           @RequestParam(name = "size", required = false) Integer size,
+                                                           @RequestParam(name = "sort", required = false) String sort,
+                                                           HttpSession session) {
         Long userId = AuthHelper.requireUserId(session);
         String role = AuthHelper.requireRoleCode(session);
-        return ResponseEntity.ok(orderService.getMyOrders(userId, role));
+        return orderService.search(userId, role, false, filter, page, size, sort).toResponseEntity();
     }
 
     @GetMapping("/{orderId}")

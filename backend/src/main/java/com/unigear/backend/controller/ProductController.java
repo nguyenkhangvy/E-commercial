@@ -1,5 +1,6 @@
     package com.unigear.backend.controller;
 
+    import com.unigear.backend.dto.request.ProductFilter;
     import com.unigear.backend.dto.response.ProductResponse;
     import com.unigear.backend.service.ProductService;
     import org.springframework.http.HttpStatus;
@@ -18,12 +19,16 @@
             this.service = service;
         }
 
+        // GET /api/v1/products?q=sony&categoryId=1&storeId=2&minPrice=1000000&maxPrice=9000000&inStock=true
+        //     &option=Đen&sort=price:asc,name:asc&page=2&size=20
+        // Filters bind into ProductFilter; the body is the page of products, the totals are in X-* headers.
         @GetMapping
         public ResponseEntity<List<ProductResponse>> search(
-                @RequestParam(name = "productName", required = false) String keyword,
-                @RequestParam(name = "categoryId", required = false)Long categoryId){
-            List<ProductResponse> result = service.search(keyword, categoryId);
-            return ResponseEntity.status(HttpStatus.OK).body(result);
+                ProductFilter filter,
+                @RequestParam(name = "page", required = false) Integer page,
+                @RequestParam(name = "size", required = false) Integer size,
+                @RequestParam(name = "sort", required = false) String sort){
+            return service.searchPage(filter, page, size, sort, true).toResponseEntity();
         }
 
         @GetMapping("/{id}")

@@ -219,5 +219,13 @@ create table complaint_chat_views (
     foreign key (chat_room_id) references chat_rooms(chat_room_id)
 );
 
-
-
+-- Indexes for the list filters and sorts (search, paging, dashboards). Foreign key columns already get an
+-- index from InnoDB; these composite ones follow the WHERE + ORDER BY of the most used queries.
+create index idx_products_status_created on products (status, created_at);       -- public list: APPROVED, newest
+create index idx_variants_product_price  on product_variants (product_id, price); -- price range filter, min price
+create index idx_orders_user_created     on orders (user_id, created_at);         -- customer: my orders, newest
+create index idx_orders_store_status     on orders (store_id, status, created_at);-- seller: orders by status
+create index idx_orders_status_created   on orders (status, created_at);          -- admin filter, auto-cancel job
+create index idx_users_role_status       on users (role_id, status);              -- admin user list filters
+create index idx_wallet_user_created     on wallet_transactions (user_id, created_at); -- wallet history
+create index idx_complaints_status       on complaints (status, created_at);      -- admin complaint queue

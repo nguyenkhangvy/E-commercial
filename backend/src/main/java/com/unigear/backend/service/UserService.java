@@ -9,17 +9,23 @@ import com.unigear.backend.exception.AppException;
 import com.unigear.backend.model.Role;
 import com.unigear.backend.model.User;
 import com.unigear.backend.dto.request.ChangePasswordRequest;
+import com.unigear.backend.dto.request.PageQuery;
 import com.unigear.backend.dto.request.UpdateProfileRequest;
+import com.unigear.backend.dto.request.UserFilter;
+import com.unigear.backend.dto.response.PageResult;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
 @Service
 public class UserService {
+    private static final Set<String> ROLE_CODES = Set.of("ADMIN", "SELLER", "CUSTOMER");
+
     private final UserDao userDao;
     private final RoleDao roleDao;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
@@ -104,16 +110,39 @@ public class UserService {
 
     // ---------- Admin ----------
 
-    public List<UserResponse> adminList() {
+    // Admin user list: 5 filters (q, role, status, minBalance, maxBalance), sort and paging
+    public PageResult<UserResponse> adminSearch(UserFilter f, Integer page, Integer size, String sort) {
+        PageQuery pageQuery = PageQuery.of(page, size, sort, UserDao.SORT_COLUMNS.keySet());
+        f.setRole(upperOrNull(f.getRole()));
+        f.setStatus(upperOrNull(f.getStatus()));
+        if (f.getRole() != null && !ROLE_CODES.contains(f.getRole())) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "role must be one of " + ROLE_CODES);
+        }
+        if (f.getStatus() != null && !"ACTIVE".equals(f.getStatus()) && !"DISABLED".equals(f.getStatus())) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "status must be ACTIVE or DISABLED");
+        }
+        if ((f.getMinBalance() != null && f.getMinBalance().signum() < 0)
+                || (f.getMaxBalance() != null && f.getMaxBalance().signum() < 0)) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "Balance must not be negative");
+        }
+        if (f.getMinBalance() != null && f.getMaxBalance() != null
+                && f.getMinBalance().compareTo(f.getMaxBalance()) > 0) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "minBalance must not be greater than maxBalance");
+        }
+
         Map<Integer, String> roleCodes = new HashMap<>();
         for (Role r : roleDao.findAll()) {
             roleCodes.put(r.getRoleId(), r.getCode());     // one query for roles, not one per user
         }
-        List<UserResponse> result = new ArrayList<>();
-        for (User u : userDao.findAll()) {
-            result.add(toResponse(u, roleCodes.get(u.getRoleId())));
+        List<UserResponse> items = new ArrayList<>();
+        for (User u : userDao.searchPage(f, pageQuery)) {
+            items.add(toResponse(u, roleCodes.get(u.getRoleId())));
         }
-        return result;
+        return new PageResult<>(items, userDao.countSearch(f), pageQuery.getPage(), pageQuery.getSize());
+    }
+
+    private static String upperOrNull(String text) {
+        return text == null || text.isBlank() ? null : text.trim().toUpperCase();
     }
 
     // Lock (DISABLED) or unlock (ACTIVE) a user; an admin cannot lock him/herself
