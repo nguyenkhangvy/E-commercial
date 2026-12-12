@@ -35,6 +35,18 @@ public class UserDao {
         return list.get(0);
     }
 
+    // Same as findById, but also LOCKS this user row until the transaction ends.
+    // Another transaction that calls this for the same user must wait here.
+    // Only works inside a @Transactional method (the lock is released at commit/rollback).
+    public User findByIdForUpdate(Long userId) {
+        String sql = "select * from users where user_id = ? for update";
+        List<User> list = jdbc.query(sql, new UserRowMapper(), userId);
+        if (list.isEmpty()) {
+            return null;
+        }
+        return list.get(0);
+    }
+
     public List<User> findAll() {
         String sql = "select * from users";
         return jdbc.query(sql, new UserRowMapper());
