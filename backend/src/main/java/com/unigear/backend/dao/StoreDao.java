@@ -58,4 +58,15 @@ public class StoreDao {
         String sql = "update stores set status = ? where store_id = ?";
         return jdbc.update(sql, status, storeId);
     }
+
+    // New shop row (seller sign-up or admin); status PENDING waits for admin approval
+    public int insert(Long ownerId, String name, String phone, String address, String status) {
+        String sql = "insert into stores(owner_id, name, phone, store_address, status) values (?,?,?,?,?)";
+        return jdbc.update(sql, ownerId, name, phone, address, status);
+    }
+
+    public int updateProfile(Long storeId, String name, String phone, String address) {
+        String sql = "update stores set name = ?, phone = ?, store_address = ? where store_id = ?";
+        return jdbc.update(sql, name, phone, address, storeId);
+    }
 }
