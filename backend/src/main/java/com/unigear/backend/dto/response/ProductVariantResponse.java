@@ -4,6 +4,7 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 
 import java.math.BigDecimal;
+import java.util.Map;
 
 @Getter
 @Setter
@@ -16,4 +17,6 @@ public class ProductVariantResponse {
     BigDecimal price;
     Integer stock;
     String imageUrl;
+    // option name -> value, e.g. {"Phiên bản":"256GB","Màu sắc":"Đen"}; empty for single-version products
+    Map<String, String> options;
 }

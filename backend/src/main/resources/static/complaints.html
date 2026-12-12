@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UniGear – Khiếu nại</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #f4f5f7; color: #111827; }
+  header { display: flex; gap: 10px; align-items: center; padding: 10px 16px; background: #fff; border-bottom: 1px solid #e5e7eb; flex-wrap: wrap; }
+  header b { margin-right: auto; }
+  main { max-width: 960px; margin: 16px auto; padding: 0 16px; display: grid; gap: 16px; }
+  section { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; }
+  h2 { margin: 0 0 12px; font-size: 18px; }
+  input, select, textarea, button { font: inherit; padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 8px; }
+  textarea { width: 100%; min-height: 80px; }
+  button { background: #2563eb; color: #fff; border: 0; cursor: pointer; }
+  button.ghost { background: #fff; color: #2563eb; border: 1px solid #2563eb; }
+  button.ok { background: #16a34a; } button.no { background: #dc2626; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #f3f4f6; vertical-align: top; }
+  .tag { padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .PENDING { background: #fef3c7; color: #92400e; } .APPROVED { background: #dcfce7; color: #166534; } .REJECTED { background: #fee2e2; color: #991b1b; }
+  .msg { padding: 6px 10px; border-radius: 10px; margin: 4px 0; max-width: 75%; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .CUSTOMER { background: #eff6ff; } .STORE { background: #f3f4f6; margin-left: auto; }
+  .muted { color: #6b7280; font-size: 13px; }
+  #err { color: #b91c1c; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <b>UniGear – Khiếu nại</b>
+  <span id="who"></span>
+  <span id="loginBox">
+    <select id="acc">
+      <option value="customer1@unigear.test">customer1 (khách)</option>
+      <option value="admin@unigear.test">admin</option>
+    </select>
+    <input id="pw" type="password" value="Demo123!">
+    <button id="loginBtn">Đăng nhập</button>
+  </span>
+  <button id="logoutBtn" class="ghost" hidden>Đăng xuất</button>
+</header>
+<main>
+  <div id="err"></div>
+
+  <section id="customerBox" hidden>
+    <h2>Gửi khiếu nại</h2>
+    <select id="storeSel"><option value="">— Không gắn shop —</option></select>
+    <textarea id="reason" maxlength="1000" placeholder="Nội dung khiếu nại (tối đa 1000 ký tự)"></textarea>
+    <div class="row"><button id="sendBtn">Gửi khiếu nại</button></div>
+  </section>
+
+  <section id="listBox" hidden>
+    <h2 id="listTitle">Khiếu nại</h2>
+    <div class="row" id="filterBox" hidden>
+      Lọc: <select id="filter"><option value="">Tất cả</option><option>PENDING</option><option>APPROVED</option><option>REJECTED</option></select>
+    </div>
+    <table><thead><tr><th>#</th><th>Khách / Shop</th><th>Nội dung</th><th>Trạng thái</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+  </section>
+
+  <section id="chatBox" hidden>
+    <h2 id="chatTitle"></h2>
+    <p class="muted">Admin chỉ được đọc (không gửi, không đánh dấu đã đọc). Mỗi lần mở đều được ghi lại.</p>
+    <div id="chatMsgs"></div>
+    <h2 style="margin-top:16px">Lịch sử truy cập</h2>
+    <ul id="views"></ul>
+  </section>
+</main>
+<script>
+// Ajax + session cookie; all server text is rendered with textContent (no HTML injection)
+const API = 'api/v1';
+const $ = id => document.getElementById(id);
+let me = null;
+
+async function api(method, path, body) {
+  const res = await fetch(API + path, { method, headers: { 'Content-Type': 'application/json' },
+                                        body: body ? JSON.stringify(body) : undefined });
+  const data = res.status === 204 ? null : await res.json().catch(() => null);
+  if (!res.ok) throw new Error((data && (data.details || []).join(', ')) || ('HTTP ' + res.status));
+  return data;
+}
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const fmt = t => t ? new Date(t).toLocaleString('vi-VN') : '';
+const showErr = e => { $('err').textContent = e ? e.message || e : ''; };
+
+async function init() {
+  showErr();
+  try { me = await api('GET', '/sessions/me'); } catch { me = null; }
+  const admin = me && me.roleCode === 'ADMIN', customer = me && me.roleCode === 'CUSTOMER';
+  $('loginBox').hidden = !!me; $('logoutBtn').hidden = !me;
+  $('who').textContent = me ? `${me.fullName} (${me.roleCode})` : '';
+  $('customerBox').hidden = !customer; $('filterBox').hidden = !admin;
+  $('listBox').hidden = !me; $('chatBox').hidden = true;
+  $('listTitle').textContent = admin ? 'Tất cả khiếu nại' : 'Khiếu nại của tôi';
+  if (customer) {
+    const stores = await api('GET', '/stores');
+    $('storeSel').replaceChildren(el('option', null, '— Không gắn shop —'),
+      ...stores.map(s => { const o = el('option', null, s.name); o.value = s.storeId; return o; }));
+    $('storeSel').firstChild.value = '';
+  }
+  if (me) await loadList();
+}
+
+async function loadList() {
+  const admin = me.roleCode === 'ADMIN';
+  const list = admin ? await api('GET', '/admin/complaints' + ($('filter').value ? '?status=' + $('filter').value : ''))
+                     : await api('GET', '/complaints');
+  $('rows').replaceChildren(...list.map(c => {
+    const tr = el('tr');
+    const who = el('td'); who.append(el('div', null, c.customerName), el('div', 'muted', c.storeName || '—'));
+    const content = el('td'); content.append(el('div', null, c.reason), el('div', 'muted', fmt(c.createdAt)));
+    if (c.adminNote) content.append(el('div', 'muted', 'Phản hồi: ' + c.adminNote));
+    const st = el('td'); st.append(el('span', 'tag ' + c.status, c.status));
+    const act = el('td');
+    if (admin) {
+      if (c.status === 'PENDING') {
+        const note = el('input'); note.placeholder = 'Ghi chú xử lý';
+        const ok = el('button', 'ok', 'Chấp nhận'), no = el('button', 'no', 'Từ chối');
+        const resolve = status => api('POST', `/admin/complaints/${c.complaintId}/resolve`, { status, adminNote: note.value })
+          .then(loadList).catch(showErr);
+        ok.onclick = () => resolve('APPROVED'); no.onclick = () => resolve('REJECTED');
+        const row = el('div', 'row'); row.append(note, ok, no); act.append(row);
+      }
+      if (c.storeId) { const v = el('button', 'ghost', 'Xem chat'); v.onclick = () => openChat(c); act.append(v); }
+    }
+    tr.append(el('td', null, c.complaintId), who, content, st, act);
+    return tr;
+  }));
+  if (!list.length) $('rows').append(el('tr')).append(el('td', 'muted', 'Chưa có khiếu nại'));
+}
+
+async function openChat(c) {
+  try {
+    const data = await api('GET', `/admin/complaints/${c.complaintId}/conversation`);
+    $('chatBox').hidden = false;
+    $('chatTitle').textContent = `Chat ${c.customerName} ↔ ${c.storeName}` + (data.chatRoomId ? '' : ' (chưa từng chat)');
+    $('chatMsgs').replaceChildren(...data.messages.map(m => {
+      const d = el('div', 'msg ' + m.senderSide, m.content);
+      d.append(el('div', 'muted', (m.senderSide === 'CUSTOMER' ? 'Khách' : 'Shop') + ' · ' + fmt(m.sentAt)));
+      return d;
+    }));
+    const views = await api('GET', `/admin/complaints/${c.complaintId}/conversation/views`);
+    $('views').replaceChildren(...views.map(v => el('li', null, `${v.adminName} — ${fmt(v.viewedAt)}`)));
+    $('chatBox').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) { showErr(e); }
+}
+
+$('sendBtn').onclick = async () => {
+  showErr();
+  const storeId = $('storeSel').value ? Number($('storeSel').value) : null;
+  try { await api('POST', '/complaints', { reason: $('reason').value, storeId }); $('reason').value = ''; await loadList(); }
+  catch (e) { showErr(e); }      // keep the typed reason so the user can fix and resend
+};
+$('filter').onchange = () => loadList().catch(showErr);
+$('loginBtn').onclick = async () => {
+  try { await api('POST', '/sessions', { email: $('acc').value, password: $('pw').value }); await init(); } catch (e) { showErr(e); }
+};
+$('logoutBtn').onclick = async () => { await api('DELETE', '/sessions').catch(() => {}); me = null; init(); };
+init();
+</script>
+</body>
+</html>

@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Size;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
+/** Body of PATCH requests that change a status, e.g. {"status":"ACTIVE"}. reason is only used when cancelling. */
 @Getter
 @Setter
 @NoArgsConstructor

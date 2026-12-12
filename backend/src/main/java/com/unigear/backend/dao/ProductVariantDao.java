@@ -10,6 +10,16 @@ import java.util.List;
 
 @Repository
 public class ProductVariantDao{
+    // The variant label is not a column: it is built from the option values in group order,
+    // e.g. "256GB - Đen". Variants without options are labelled "Tiêu chuẩn".
+    private static final String SELECT_VARIANT = "select v.*, coalesce(("
+            + "select group_concat(ov.value order by o.sort_order separator ' - ') "
+            + "from variant_option_values x "
+            + "join product_options o on o.option_id = x.option_id "
+            + "join product_option_values ov on ov.value_id = x.value_id "
+            + "where x.variant_id = v.variant_id), 'Tiêu chuẩn') as name "
+            + "from product_variants v ";
+
     private final JdbcTemplate jdbc;
 
     public ProductVariantDao(JdbcTemplate jdbc) {
@@ -17,7 +27,7 @@ public class ProductVariantDao{
     }
 
     public ProductVariant findById(Long variantId) {
-        String sql = "select * from product_variants where variant_id = ? and deleted_at is null";
+        String sql = SELECT_VARIANT + "where v.variant_id = ? and v.deleted_at is null";
         List<ProductVariant> list = jdbc.query(sql, new ProductVariantRowMapper(), variantId);
         if (list.isEmpty()) {
             return null;
@@ -26,7 +36,7 @@ public class ProductVariantDao{
     }
 
     public List<ProductVariant> findByProductId(Long productId) {
-        String sql = "select * from product_variants where product_id = ? and deleted_at is null";
+        String sql = SELECT_VARIANT + "where v.product_id = ? and v.deleted_at is null order by v.variant_id";
         return jdbc.query(sql, new ProductVariantRowMapper(), productId);
     }
 
@@ -50,7 +60,7 @@ public class ProductVariantDao{
 
     // For order history: also returns variants that were soft-deleted later
     public ProductVariant findByIdIncludeDeleted(Long variantId) {
-        String sql = "select * from product_variants where variant_id = ?";
+        String sql = SELECT_VARIANT + "where v.variant_id = ?";
         List<ProductVariant> list = jdbc.query(sql, new ProductVariantRowMapper(), variantId);
         if (list.isEmpty()) {
             return null;
