@@ -15,6 +15,11 @@ import com.unigear.backend.model.Store;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+import com.unigear.backend.dto.request.PageQuery;
+import com.unigear.backend.dto.request.ProductFilter;
+import com.unigear.backend.dto.response.PageResult;
+
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -65,16 +70,36 @@ public class ProductService {
         return toDetailResponse(product);
     }
 
-    // Admin list for the review screen, e.g. ?status=PENDING. No status = every product that is not deleted.
-    public List<ProductResponse> adminList(String status) {
-        String filter = null;
-        if (status != null && !status.isBlank()) {
-            filter = status.trim().toUpperCase();
-            if (!PRODUCT_STATUSES.contains(filter)) {
-                throw new AppException(HttpStatus.BAD_REQUEST, "Unknown product status: " + status);
+    // Product list with filters, sorting and paging. publicOnly = what customers see (APPROVED products of
+    // ACTIVE stores); otherwise the admin review list, where ?status= picks PENDING / APPROVED / REJECTED / HIDDEN.
+    public PageResult<ProductResponse> searchPage(ProductFilter filter, Integer page, Integer size, String sort,
+                                                  boolean publicOnly) {
+        PageQuery pageQuery = PageQuery.of(page, size, sort, ProductDao.SORT_COLUMNS.keySet());
+        if (publicOnly || filter.getStatus() == null || filter.getStatus().isBlank()) {
+            filter.setStatus(null);
+        } else {
+            filter.setStatus(filter.getStatus().trim().toUpperCase());
+            if (!PRODUCT_STATUSES.contains(filter.getStatus())) {
+                throw new AppException(HttpStatus.BAD_REQUEST, "Unknown product status: " + filter.getStatus());
             }
         }
-        return toListResponse(productDao.findAllForAdmin(filter));
+        checkPriceRange(filter.getMinPrice(), filter.getMaxPrice());
+        if (filter.getCategoryId() != null && categoryDao.findById(filter.getCategoryId()) == null) {
+            throw new AppException(HttpStatus.NOT_FOUND, "Category not found");
+        }
+        long total = productDao.countSearch(filter, publicOnly);
+        List<ProductResponse> items = toListResponse(productDao.searchPage(filter, publicOnly, pageQuery));
+        return new PageResult<>(items, total, pageQuery.getPage(), pageQuery.getSize());
+    }
+
+    // Cross-field check: a negative price or an upside-down range is a 400 with a clear message
+    private void checkPriceRange(BigDecimal min, BigDecimal max) {
+        if ((min != null && min.signum() < 0) || (max != null && max.signum() < 0)) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "Prices must not be negative");
+        }
+        if (min != null && max != null && min.compareTo(max) > 0) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "minPrice must not be greater than maxPrice");
+        }
     }
 
     // Admin approves, rejects, hides or shows a product

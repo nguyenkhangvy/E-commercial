@@ -1,10 +1,13 @@
 package com.unigear.backend.service;
 
 import com.unigear.backend.dao.*;
+import com.unigear.backend.dto.request.OrderFilter;
 import com.unigear.backend.dto.request.OrderRequest;
+import com.unigear.backend.dto.request.PageQuery;
 import com.unigear.backend.dto.request.StatusRequest;
 import com.unigear.backend.dto.response.OrderItemResponse;
 import com.unigear.backend.dto.response.OrderResponse;
+import com.unigear.backend.dto.response.PageResult;
 import com.unigear.backend.exception.AppException;
 import com.unigear.backend.model.*;
 import org.springframework.http.HttpStatus;
@@ -16,10 +19,13 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 @Service
 public class OrderService {
+    private static final Set<String> ORDER_STATUSES =
+            Set.of("PENDING", "CONFIRMED", "SHIPPING", "DELIVERED", "CANCELLED");
 
     // The app only supports paying with the UniGear wallet
     private static final String PAYMENT_METHOD = "E_WALLET";
@@ -148,21 +154,55 @@ public class OrderService {
         return result;
     }
 
-    // GET: customer sees own orders, seller sees orders of own store
-    public List<OrderResponse> getMyOrders(Long userId, String roleCode) {
-        List<Order> orders;
-        if ("CUSTOMER".equals(roleCode)) {
-            orders = orderDao.findByUserId(userId);
-        } else if ("SELLER".equals(roleCode)) {
-            orders = orderDao.findByStoreId(getSellerStoreId(userId));
+    // GET lists with 8 filters (status, from, to, minTotal, maxTotal, q, storeId, userId), sort and paging.
+    // adminView = GET /admin/orders (every order). Otherwise GET /orders: a customer sees only own orders,
+    // a seller only the orders of own store (whatever storeId the request sends).
+    public PageResult<OrderResponse> search(Long userId, String roleCode, boolean adminView, OrderFilter f,
+                                            Integer page, Integer size, String sort) {
+        PageQuery pageQuery = PageQuery.of(page, size, sort, OrderDao.SORT_COLUMNS.keySet());
+        checkFilter(f);
+        Long customerId;
+        Long storeId;
+        if (adminView && "ADMIN".equals(roleCode)) {
+            customerId = f.getUserId();
+            storeId = f.getStoreId();
+        } else if (!adminView && "CUSTOMER".equals(roleCode)) {
+            customerId = userId;
+            storeId = f.getStoreId();
+        } else if (!adminView && "SELLER".equals(roleCode)) {
+            customerId = null;
+            storeId = getSellerStoreId(userId);
         } else {
             throw new AppException(HttpStatus.FORBIDDEN, "You do not have permission");
         }
-        List<OrderResponse> result = new ArrayList<>();
-        for (Order o : orders) {
-            result.add(toResponse(o));
+        List<OrderResponse> items = new ArrayList<>();
+        for (Order o : orderDao.searchPage(f, customerId, storeId, pageQuery)) {
+            items.add(toResponse(o));
         }
-        return result;
+        long total = orderDao.countSearch(f, customerId, storeId);
+        return new PageResult<>(items, total, pageQuery.getPage(), pageQuery.getSize());
+    }
+
+    // Checks the filter values; a wrong value is a 400 that says what is wrong
+    private void checkFilter(OrderFilter f) {
+        if (f.getStatus() == null || f.getStatus().isBlank()) {
+            f.setStatus(null);
+        } else {
+            f.setStatus(f.getStatus().trim().toUpperCase());
+            if (!ORDER_STATUSES.contains(f.getStatus())) {
+                throw new AppException(HttpStatus.BAD_REQUEST, "status must be one of " + ORDER_STATUSES);
+            }
+        }
+        if (f.getFrom() != null && f.getTo() != null && f.getFrom().isAfter(f.getTo())) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "from must not be after to");
+        }
+        if ((f.getMinTotal() != null && f.getMinTotal().signum() < 0)
+                || (f.getMaxTotal() != null && f.getMaxTotal().signum() < 0)) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "Totals must not be negative");
+        }
+        if (f.getMinTotal() != null && f.getMaxTotal() != null && f.getMinTotal().compareTo(f.getMaxTotal()) > 0) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "minTotal must not be greater than maxTotal");
+        }
     }
 
     // GET /{id}: only the customer who bought it or the seller of that store can see it
