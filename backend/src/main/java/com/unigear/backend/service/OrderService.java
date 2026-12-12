@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 @Service
 public class OrderService {
@@ -57,8 +58,11 @@ public class OrderService {
         //    is already empty, so the second request gets 400 instead of a duplicate order.
         User user = userDao.findByIdForUpdate(userId);
 
-        // 1. Group the selected cart items by store
-        Map<Long, List<CartItem>> itemsByStore = new LinkedHashMap<>();
+        // 1. Group the selected cart items by store.
+        //    TreeMap = stores in store_id order, and the cart comes back in variant_id order, so every checkout
+        //    locks variant rows in the same order. Two customers buying the same items then queue up instead
+        //    of each holding one row and waiting for the other's (deadlock).
+        Map<Long, List<CartItem>> itemsByStore = new TreeMap<>();
         Map<Long, ProductVariant> variants = new LinkedHashMap<>();   // variantId -> variant (for the snapshot)
         Map<Long, String> productNames = new LinkedHashMap<>();       // variantId -> product name (for the snapshot)
         BigDecimal grandTotal = BigDecimal.ZERO;
@@ -113,9 +117,15 @@ public class OrderService {
             for (CartItem cartItem : entry.getValue()) {
                 int ok = variantDao.decreaseStock(cartItem.getVariantId(), cartItem.getQuantity());
                 if (ok == 0) {
-                    ProductVariant v = variantDao.findById(cartItem.getVariantId());
-                    throw new AppException(HttpStatus.BAD_REQUEST,
-                            "Not enough stock for " + v.getName() + ", only " + v.getStock() + " left");
+                    // Read the stock again with a locking read. A plain findById here would return this
+                    // transaction's old snapshot (REPEATABLE READ): "only 1 left" when another customer
+                    // has just bought the last one.
+                    int left = variantDao.findStockForUpdate(cartItem.getVariantId());
+                    String item = productNames.get(cartItem.getVariantId()) + " ("
+                            + variants.get(cartItem.getVariantId()).getName() + ")";
+                    throw new AppException(HttpStatus.BAD_REQUEST, left == 0
+                            ? item + " is sold out. Please update your cart"
+                            : "Only " + left + " left of " + item + ". Please update your cart");
                 }
                 OrderItem orderItem = new OrderItem();
                 orderItem.setOrderId(orderId);
@@ -204,14 +214,18 @@ public class OrderService {
         return toResponse(orderDao.findById(orderId));
     }
 
-    // Cancelled order: put stock back and return the money to the customer's wallet
+    // Cancelled order: return the money to the customer's wallet, then put the stock back.
+    // Money first on purpose: placeOrder locks the customer's row before any variant row, so this method
+    // takes its locks in the same order (user, then variants). With the opposite order, cancelling an order
+    // while the same customer checked out the same variant made the two transactions wait for each other
+    // (deadlock), and MySQL killed one of them with a 500.
     private void refundOrder(Order order) {
-        for (OrderItem item : orderItemDao.findByOrderId(order.getOrderId())) {
-            variantDao.increaseStock(item.getVariantId(), item.getQuantity());
-        }
         BigDecimal total = toResponse(order).getTotalAmount();
         userDao.increaseBalance(order.getUserId(), total);
         addWalletTransaction(order.getUserId(), order.getOrderId(), total, "REFUND");
+        for (OrderItem item : orderItemDao.findByOrderId(order.getOrderId())) {
+            variantDao.increaseStock(item.getVariantId(), item.getQuantity());
+        }
     }
 
     // Customer confirmed "received": the whole order total goes to the store owner's wallet

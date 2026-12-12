@@ -18,9 +18,18 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 public class ProductService {
+    private static final Set<String> PRODUCT_STATUSES = Set.of("PENDING", "APPROVED", "REJECTED", "HIDDEN");
+    // Admin review of products: which status may follow which (same table style as StoreService)
+    private static final Map<String, Set<String>> PRODUCT_TRANSITIONS = Map.of(
+            "PENDING", Set.of("APPROVED", "REJECTED"),
+            "APPROVED", Set.of("HIDDEN"),        // hide a product that breaks the rules
+            "HIDDEN", Set.of("APPROVED"));       // show it again
+    // REJECTED has no admin move: the seller edits the product and it goes back to PENDING
+
     private final ProductDao productDao;
     private final StoreDao storeDao;
     private final ProductVariantDao variantDao;
@@ -37,12 +46,58 @@ public class ProductService {
         this.optionDao = optionDao;
     }
 
+    // Public detail: only APPROVED products
     public ProductResponse getById(Long productId){
         Product product = productDao.findById(productId);
         if(product == null || !"APPROVED".equals(product.getStatus())){
             throw new AppException(HttpStatus.NOT_FOUND, "Product not found");
         }
+        return toDetailResponse(product);
+    }
 
+    // Detail in any review status (PENDING, REJECTED...), for the product's seller and for the admin.
+    // It does not hide unapproved products, so callers must check who is asking first.
+    public ProductResponse getByIdAnyStatus(Long productId) {
+        Product product = productDao.findById(productId);
+        if (product == null) {
+            throw new AppException(HttpStatus.NOT_FOUND, "Product not found");
+        }
+        return toDetailResponse(product);
+    }
+
+    // Admin list for the review screen, e.g. ?status=PENDING. No status = every product that is not deleted.
+    public List<ProductResponse> adminList(String status) {
+        String filter = null;
+        if (status != null && !status.isBlank()) {
+            filter = status.trim().toUpperCase();
+            if (!PRODUCT_STATUSES.contains(filter)) {
+                throw new AppException(HttpStatus.BAD_REQUEST, "Unknown product status: " + status);
+            }
+        }
+        return toListResponse(productDao.findAllForAdmin(filter));
+    }
+
+    // Admin approves, rejects, hides or shows a product
+    public ProductResponse changeStatus(Long productId, String newStatus) {
+        Product product = productDao.findById(productId);
+        if (product == null) {
+            throw new AppException(HttpStatus.NOT_FOUND, "Product not found");
+        }
+        String from = product.getStatus();
+        String target = newStatus.trim().toUpperCase();
+        if (!PRODUCT_TRANSITIONS.getOrDefault(from, Set.of()).contains(target)) {
+            throw new AppException(HttpStatus.BAD_REQUEST,
+                    "Cannot change product status from " + from + " to " + target);
+        }
+        // "where status = from" inside the UPDATE: if another admin changed it a moment ago, 0 rows change
+        if (productDao.updateStatus(productId, from, target) == 0) {
+            throw new AppException(HttpStatus.CONFLICT, "Product status has just changed, please reload");
+        }
+        return getByIdAnyStatus(productId);
+    }
+
+    private ProductResponse toDetailResponse(Product product) {
+        Long productId = product.getProductId();
         ProductResponse res = toResponse(product);
         Map<Long, Map<String, String>> chosen = optionDao.findVariantOptions(productId);
         List<ProductVariantResponse> variantResponses = new ArrayList<>();
