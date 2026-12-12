@@ -137,6 +137,7 @@ create table order_items (
     order_id       bigint not null,
     quantity       int not null check (quantity > 0),
     -- snapshot at checkout time: later edits to the variant/price must not change old orders
+    product_name   varchar(255) not null,
     variant_name   varchar(255) not null,
     unit_price     decimal(15,2) not null check (unit_price >= 0),
     unique (order_id, variant_id),
