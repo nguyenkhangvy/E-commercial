@@ -18,6 +18,7 @@ import com.unigear.backend.model.ProductVariant;
 import com.unigear.backend.model.Store;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
@@ -112,15 +113,16 @@ public class SellerProductService {
 
         // 3. Variants. Read the groups back from the DB so we have their ids
         List<ProductOption> options = optionDao.findByProductId(productId);
-        Set<String> usedLabels = new HashSet<>();
+        Set<String> usedKeys = new HashSet<>();
         for (VariantRequest v : req.getVariants()) {
-            insertVariant(productId, options, v, usedLabels, false);
+            insertVariant(productId, options, v, usedKeys, false);
         }
 
         return productService.getById(productId);
     }
 
     // PUT: change the product information. Variants are changed with their own API
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ProductResponse update(Long sellerId, Long productId, ProductUpdateRequest req) {
         Product p = requireOwnProduct(sellerId, productId);
         requireCategory(req.getCategoryId());
@@ -135,7 +137,7 @@ public class SellerProductService {
     }
 
     // DELETE: soft delete the product and all of its variants
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void delete(Long sellerId, Long productId) {
         requireOwnProduct(sellerId, productId);
         variantDao.softDeleteByProductId(productId);
@@ -145,21 +147,19 @@ public class SellerProductService {
     // ---------- Variant ----------
 
     // POST: add one variant. A value that the group does not have yet (e.g. a new color) is created
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ProductResponse addVariant(Long sellerId, Long productId, VariantRequest req) {
-        requireOwnProduct(sellerId, productId);
+        requireOwnProduct(sellerId, productId);   // locks the product row, see requireOwnProduct
 
-        // Labels of the variants that already exist, e.g. "256gb - đen", to block duplicates
-        Set<String> usedLabels = new HashSet<>();
-        for (ProductVariant v : variantDao.findByProductId(productId)) {
-            usedLabels.add(v.getName().toLowerCase());
-        }
+        // value_id keys of the variants that already exist, e.g. "12,40", to block duplicates
+        Set<String> usedKeys = new HashSet<>(optionDao.findVariantValueKeys(productId));
 
-        insertVariant(productId, optionDao.findByProductId(productId), req, usedLabels, true);
+        insertVariant(productId, optionDao.findByProductId(productId), req, usedKeys, true);
         return productService.getById(productId);
     }
 
     // PUT: change price / stock / image of one variant
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ProductResponse updateVariant(Long sellerId, Long productId, Long variantId, VariantUpdateRequest req) {
         requireOwnProduct(sellerId, productId);
         ProductVariant v = requireVariantOfProduct(productId, variantId);
@@ -172,7 +172,10 @@ public class SellerProductService {
         return productService.getById(productId);
     }
 
-    // DELETE: soft delete one variant. The last variant cannot be deleted (delete the product instead)
+    // DELETE: soft delete one variant. The last variant cannot be deleted (delete the product instead).
+    // @Transactional + the row lock in requireOwnProduct: two deletes at the same time run one after
+    // the other, so the second one sees the new count (1) and is refused
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void deleteVariant(Long sellerId, Long productId, Long variantId) {
         requireOwnProduct(sellerId, productId);
         requireVariantOfProduct(productId, variantId);
@@ -188,12 +191,13 @@ public class SellerProductService {
 
     /**
      * Checks the chosen values, then saves the variant and its links to the values.
-     * options: the product's groups. usedLabels: labels already taken (this method adds the new one).
+     * options: the product's groups. usedKeys: value_id keys already taken, e.g. "12,40" (this method adds the new one).
+     * Comparing value_ids (not the "A - B" label) is exact: values that contain " - " cannot collide.
      * allowNewValues: false when creating a product (values must be listed in "options"),
      *                 true when adding a variant later (a new value is created in the group).
      */
     private void insertVariant(Long productId, List<ProductOption> options, VariantRequest req,
-                               Set<String> usedLabels, boolean allowNewValues) {
+                               Set<String> usedKeys, boolean allowNewValues) {
         Map<String, String> chosen = req.getOptions();
         if (chosen == null) {
             chosen = new HashMap<>();
@@ -203,8 +207,10 @@ public class SellerProductService {
                     "Each variant must choose exactly one value for each option: " + optionNames(options));
         }
 
-        // Find (or create) the value_id for every group and build the label, e.g. "256GB - Đen"
+        // Find (or create) the value_id for every group. key = value_ids joined by "," (for the duplicate check),
+        // label = values joined by " - " (only for the error message), e.g. key "12,40", label "256GB - Đen"
         List<Long> valueIds = new ArrayList<>();
+        StringBuilder key = new StringBuilder();
         StringBuilder label = new StringBuilder();
         for (ProductOption o : options) {
             String value = chosen.get(o.getName());
@@ -226,9 +232,11 @@ public class SellerProductService {
             }
             valueIds.add(valueId);
 
-            if (label.length() > 0) {
+            if (key.length() > 0) {
+                key.append(",");
                 label.append(" - ");
             }
+            key.append(valueId);
             label.append(value);
         }
 
@@ -236,7 +244,7 @@ public class SellerProductService {
         if (options.isEmpty()) {
             labelText = DEFAULT_VARIANT_LABEL;
         }
-        if (!usedLabels.add(labelText.toLowerCase())) {
+        if (!usedKeys.add(key.toString())) {
             throw new AppException(HttpStatus.CONFLICT, "Variant '" + labelText + "' already exists");
         }
 
@@ -286,10 +294,14 @@ public class SellerProductService {
     }
 
     // The product must exist, not be deleted, and belong to the seller's store.
-    // Another seller's product gives 404 (not 403), so nobody can guess which ids exist
+    // Another seller's product gives 404 (not 403), so nobody can guess which ids exist.
+    // findByIdForUpdate locks the product row: every caller is @Transactional, so the lock is held
+    // until the end of the action and two changes to the same product never run at the same time.
+    // Callers use READ_COMMITTED: after waiting for the lock, the next SELECTs see what the other
+    // request just committed (MySQL's default REPEATABLE_READ would keep showing the old data)
     private Product requireOwnProduct(Long sellerId, Long productId) {
         Store store = requireActiveStore(sellerId);
-        Product p = productDao.findById(productId);
+        Product p = productDao.findByIdForUpdate(productId);
         if (p == null || !p.getStoreId().equals(store.getStoreId())) {
             throw new AppException(HttpStatus.NOT_FOUND, "Product not found");
         }
