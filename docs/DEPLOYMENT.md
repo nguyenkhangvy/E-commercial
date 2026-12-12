@@ -46,7 +46,10 @@ OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
 OPENAI_MODEL=gemini-3.1-flash-lite
 SERVER_FORWARD_HEADERS_STRATEGY=native
 SERVER_SERVLET_SESSION_COOKIE_SECURE=true
+UPLOADS_DIR=/var/lib/unigear/uploads
 ```
+
+Create the uploads folder for the service user: `sudo mkdir -p /var/lib/unigear/uploads && sudo chown ubuntu /var/lib/unigear/uploads`.
 
 `SERVER_FORWARD_HEADERS_STRATEGY=native` makes Spring trust the proxy's `X-Forwarded-*` headers, so the AI rate
 limit sees each visitor's IP instead of the proxy's. `SERVER_SERVLET_SESSION_COOKIE_SECURE=true` sends the session
@@ -124,6 +127,7 @@ database (for example the `create index` lines at the end of the file).
 
 ```bash
 mysqldump -u unigear -p --single-transaction unigear > unigear-$(date +%F).sql
+tar czf uploads-$(date +%F).tar.gz -C /var/lib/unigear uploads     # uploaded product images
 ```
 
 ## Checklist after deploying

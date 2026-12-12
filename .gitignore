@@ -2,3 +2,7 @@
 
 # Product images collected for the seed (copyrighted, study use only) - never commit
 backend/src/main/resources/static/images/products/
+
+# Images uploaded through the API (runtime data, not source code)
+backend/uploads/
+uploads/
