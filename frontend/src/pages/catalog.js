@@ -132,7 +132,9 @@ async function catalog(page,query,shopId) {
       if(event.relatedTarget&&!sortField.contains(event.relatedTarget))sortField.open=false;
     };
     const filters=el('details','catalog-filters');
-    filters.open=wideHome||(mobile&&query.get('filters')==='open');
+    // Desktop: an always-visible filter bar under the category menu; mobile keeps the fold-out panel
+    filters.open=!mobile||query.get('filters')==='open';
+    if(!mobile)filters.classList.add('filter-bar');
     filters.append(el('summary','design-action',mobile?'Bộ lọc (6)':'Bộ lọc'));
     const chooseShop=selectField('store','Cửa hàng',[['','Tất cả'],...shops.map(s=>[s.storeId,s.name])]);
     chooseShop.querySelector('select').required=false;chooseShop.querySelector('select').value=query.get('store')||'';
@@ -146,7 +148,10 @@ async function catalog(page,query,shopId) {
     }
     const filterSort=selectField('sort','Sắp xếp',[['new','Mới nhất'],['asc','Giá tăng dần'],['desc','Giá giảm dần'],['views','Lượt xem']]);
     filterSort.querySelector('select').value=sort;
-    const fields=mobile||wideHome?[categoryFilter,chooseShop,min,max,stockFilter,ratingFilter,filterSort]:shopId?[min,max]:[chooseShop,min,max];
+    for(const wrapper of [categoryFilter,stockFilter,ratingFilter]){
+      const input=wrapper.querySelector('select');input.required=false;input.value=input.name==='category'?cat:query.get(input.name)||'';
+    }
+    const fields=shopId?[min,max,filterSort]:[categoryFilter,chooseShop,min,max,stockFilter,ratingFilter,filterSort];
     const filterForm=submitForm(fields,mobile||wideHome?'Áp dụng bộ lọc':'Áp dụng',async d=>{
       if(d.min&&d.max&&Number(d.min)>Number(d.max))throw Error('Giá đến phải lớn hơn hoặc bằng giá từ.');
       const params=new URLSearchParams(query);for(const [key,value] of Object.entries(d)){if(value)params.set(key,value);else params.delete(key);}
@@ -154,7 +159,7 @@ async function catalog(page,query,shopId) {
       location.hash=(shopId?'shop/'+shopId:'catalog')+'?'+params;
     });
     if(mobile)filterForm.append(button('Quay lại',()=>{filters.open=false;}));
-    if(wideHome)filterForm.append(link('Đặt lại','#catalog'));
+    if(!mobile)filterForm.append(link('Đặt lại',shopId?'#shop/'+shopId:'#catalog','design-action'));
     filters.append(filterForm);
     if(mobile){
       filters.ontoggle=()=>{
@@ -167,7 +172,8 @@ async function catalog(page,query,shopId) {
     }
     matches=matches.filter(p=>(!query.get('store')||String(p.storeId)===query.get('store'))&&(!query.get('min')||p.minPrice>=Number(query.get('min')))&&(!query.get('max')||p.minPrice<=Number(query.get('max'))));
     const tools=el('div','catalog-tools');
-    tools.append(filters,sortField);
+    tools.append(filters);
+    if(mobile)tools.append(sortField);   // the desktop bar already has its own sort field
     controls.append(tools);
     if(!mobile&&!shopId)page.append(el('p','store-catalog-note',categoryName
       ?'Sản phẩm thuộc danh mục '+categoryName
