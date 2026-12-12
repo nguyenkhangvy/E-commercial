@@ -13,6 +13,7 @@ import org.springframework.stereotype.Repository;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -68,6 +69,12 @@ public class OrderDao {
     public List<Order> findByStoreId(Long storeId) {
         String sql = "select * from orders where store_id = ? order by created_at desc, order_id desc";
         return jdbc.query(sql, new OrderRowMapper(), storeId);
+    }
+
+    // For the auto-cancel job: orders still waiting for the shop, created before the cutoff (index status, created_at)
+    public List<Long> findPendingIdsCreatedBefore(LocalDateTime cutoff) {
+        String sql = "select order_id from orders where status = 'PENDING' and created_at < ? order by order_id";
+        return jdbc.queryForList(sql, Long.class, cutoff);
     }
 
     // Order total = shipping fee + its lines (quantity x the unit price saved at checkout)
