@@ -93,6 +93,5 @@ async function login(page,key,mode) {
       }
     }
   } else panel.append(link('Đã có tài khoản? Đăng nhập','#dang-nhap/'+info.key));
-  if(!signup) panel.append(el('p','auth-role-notice','Tài khoản có một vai trò cố định từ khi tạo. Đăng nhập sẽ mở đúng không gian của tài khoản.'));
   panel.append(link('Về trang bắt đầu','#bat-dau',signup?'design-action':'design-action auth-back'));page.append(intro,panel);
 }
