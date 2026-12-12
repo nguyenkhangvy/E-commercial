@@ -24,13 +24,32 @@
       apply(next);
     };
     document.body.append(button);
-    // Entry to the AI sales advisor (chat.html, Gemini with function calling over the live catalog)
-    const advisor = document.createElement('a');
-    advisor.href = 'chat.html';
+    // AI sales advisor in a small corner window (chat.html inside an iframe, same origin, so the
+    // session and the rate limit work as on the full page). The button toggles it; X closes it.
+    const advisor = document.createElement('button');
+    advisor.type = 'button';
     advisor.className = 'ai-advisor-link';
     advisor.textContent = 'Tư vấn AI';
-    advisor.setAttribute('aria-label', 'Mở trợ lý tư vấn mua hàng bằng AI');
-    document.body.append(advisor);
+    advisor.setAttribute('aria-expanded', 'false');
+    const widget = document.createElement('section');
+    widget.className = 'ai-advisor-widget';
+    widget.hidden = true;
+    widget.setAttribute('aria-label', 'Trợ lý tư vấn AI');
+    widget.innerHTML = '<header><strong>Tư vấn mua hàng (AI)</strong><button type="button" aria-label="Đóng">×</button></header>';
+    let frame = null;
+    const toggle = open => {
+      widget.hidden = !open;
+      advisor.setAttribute('aria-expanded', String(open));
+      if (open && !frame) {             // load the chat only the first time it is opened
+        frame = document.createElement('iframe');
+        frame.src = 'chat.html?embed=1';
+        frame.title = 'Trợ lý tư vấn AI';
+        widget.append(frame);
+      }
+    };
+    advisor.onclick = () => toggle(widget.hidden);
+    widget.querySelector('header button').onclick = () => toggle(false);
+    document.body.append(widget, advisor);
     apply(root.dataset.theme);
   });
 })();
