@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -252,6 +253,23 @@ public class OrderService {
             payStore(order);
         }
         return toResponse(orderDao.findById(orderId));
+    }
+
+    // ---------- Automated process (see config/OrderAutoCancelJob) ----------
+
+    public List<Long> findPendingOrderIdsCreatedBefore(LocalDateTime cutoff) {
+        return orderDao.findPendingIdsCreatedBefore(cutoff);
+    }
+
+    // Cancel one order that is still PENDING. "where status = 'PENDING'" in the UPDATE: if the seller confirmed
+    // it a moment ago, 0 rows change and nothing happens. Returns true when the order was cancelled.
+    @Transactional
+    public boolean autoCancel(Long orderId, String reason) {
+        if (orderDao.updateStatus(orderId, "PENDING", "CANCELLED", reason) == 0) {
+            return false;
+        }
+        refundOrder(orderDao.findById(orderId));
+        return true;
     }
 
     // Cancelled order: return the money to the customer's wallet, then put the stock back.
