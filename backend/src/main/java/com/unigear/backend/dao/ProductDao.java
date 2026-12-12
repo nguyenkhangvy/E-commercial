@@ -59,5 +59,15 @@ public class ProductDao {
         return jdbc.update(sql, p.getCategoryId(), p.getStoreId(), p.getName(), p.getDescription(), p.getThumbnailUrl());
     }
 
+    // For order history: also returns products that were soft-deleted later
+    public Product findByIdIncludeDeleted(Long productId) {
+        String sql = "select * from products where product_id = ?";
+        List<Product> products = jdbc.query(sql, new ProductRowMapper(), productId);
+        if (products.isEmpty()) {
+            return null;
+        }
+        return products.get(0);
+    }
+
 
 }

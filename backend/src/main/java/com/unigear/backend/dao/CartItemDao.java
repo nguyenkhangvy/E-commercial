@@ -43,4 +43,10 @@ public class CartItemDao {
         return jdbc.update(sql, userId, variantId);
     }
 
+    // After checkout: remove the items that were ordered
+    public int deleteSelectedByUserId(Long userId) {
+        String sql = "delete from cart_items where user_id = ? and is_selected = true";
+        return jdbc.update(sql, userId);
+    }
+
 }
