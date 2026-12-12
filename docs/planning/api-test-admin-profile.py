@@ -41,7 +41,7 @@ check('delete category rỗng -> 204', call(admin, 'DELETE', f"/categories/{cat[
 check('delete category không tồn tại -> 404', call(admin, 'DELETE', '/categories/99999')[0], 404)
 code, pend = call(admin, 'GET', '/admin/stores?status=PENDING'); check('list PENDING stores', (code, [s['status'] for s in pend]), (200, ['PENDING']))
 sid = pend[0]['storeId']
-check('PENDING -> SUSPENDED (sai) -> 400', call(admin, 'PATCH', f'/admin/stores/{sid}', {'status': 'SUSPENDED'})[0], 400)
+check('PENDING -> PENDING (sai) -> 400', call(admin, 'PATCH', f'/admin/stores/{sid}', {'status': 'PENDING'})[0], 400)
 check('PENDING -> ACTIVE (duyệt) -> 200', call(admin, 'PATCH', f'/admin/stores/{sid}', {'status': 'ACTIVE'})[1]['status'], 'ACTIVE')
 check('ACTIVE -> SUSPENDED -> 200', call(admin, 'PATCH', f'/admin/stores/{sid}', {'status': 'SUSPENDED'})[1]['status'], 'SUSPENDED')
 check('SUSPENDED -> ACTIVE -> 200', call(admin, 'PATCH', f'/admin/stores/{sid}', {'status': 'ACTIVE'})[1]['status'], 'ACTIVE')
