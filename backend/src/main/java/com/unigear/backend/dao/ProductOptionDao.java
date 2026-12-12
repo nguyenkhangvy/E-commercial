@@ -130,4 +130,19 @@ public class ProductOptionDao {
         String sql = "insert into variant_option_values(variant_id, option_id, value_id) values (?,?,?)";
         return jdbc.update(sql, variantId, optionId, valueId);
     }
+
+    /**
+     * One key per live variant of a product: its value_ids in group order, joined by ",", e.g. "12,40".
+     * A variant without options gives "". Used to block two variants with the same values.
+     * (The joins only link the variant to its chosen values; no other table's data is returned.)
+     */
+    public List<String> findVariantValueKeys(Long productId) {
+        String sql = "select coalesce(group_concat(x.value_id order by o.sort_order separator ','), '') "
+                + "from product_variants v "
+                + "left join variant_option_values x on x.variant_id = v.variant_id "
+                + "left join product_options o on o.option_id = x.option_id "
+                + "where v.product_id = ? and v.deleted_at is null "
+                + "group by v.variant_id";
+        return jdbc.queryForList(sql, String.class, productId);
+    }
 }

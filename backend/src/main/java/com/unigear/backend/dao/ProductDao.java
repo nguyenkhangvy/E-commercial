@@ -105,6 +105,17 @@ public class ProductDao {
         return jdbc.query(sql, new ProductRowMapper(), storeId);
     }
 
+    // Same as findById, but also LOCKS the product row until the transaction ends (SELECT ... FOR UPDATE).
+    // A second request on the same product waits here, so two seller actions cannot run at the same time
+    public Product findByIdForUpdate(Long productId) {
+        String sql = "select * from products where product_id = ? and deleted_at is null for update";
+        List<Product> products = jdbc.query(sql, new ProductRowMapper(), productId);
+        if (products.isEmpty()) {
+            return null;
+        }
+        return products.get(0);
+    }
+
     // For order history: also returns products that were soft-deleted later
     public Product findByIdIncludeDeleted(Long productId) {
         String sql = "select * from products where product_id = ?";
