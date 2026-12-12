@@ -50,9 +50,12 @@ code, users = call(admin, 'GET', '/admin/users'); check('list users', (code, len
 me_admin = call(admin, 'GET', '/users/me')[1]['userId']
 check('admin tự khoá mình -> 400', call(admin, 'PATCH', f'/admin/users/{me_admin}', {'status': 'DISABLED'})[0], 400)
 c3 = [u for u in users if u['email'] == 'customer3@unigear.test'][0]['userId']
+c3_session, _ = login('customer3@unigear.test')            # customer3 is logged in BEFORE being locked
 check('khoá customer3 -> 200', call(admin, 'PATCH', f'/admin/users/{c3}', {'status': 'DISABLED'})[1]['status'], 'DISABLED')
 check('customer3 đăng nhập bị chặn -> 403', login('customer3@unigear.test')[1], 403)
+check('session đang mở của customer3 bị đá ra ngay -> 403', call(c3_session, 'GET', '/users/me')[0], 403)
 check('mở khoá customer3 -> 200', call(admin, 'PATCH', f'/admin/users/{c3}', {'status': 'ACTIVE'})[1]['status'], 'ACTIVE')
+check('session cũ đã bị huỷ (mở khoá rồi vẫn phải đăng nhập lại) -> 401', call(c3_session, 'GET', '/users/me')[0], 401)
 check('status lạ -> 400', call(admin, 'PATCH', f'/admin/users/{c3}', {'status': 'BANNED'})[0], 400)
 
 print('--- Phần 2: Profile ---')
