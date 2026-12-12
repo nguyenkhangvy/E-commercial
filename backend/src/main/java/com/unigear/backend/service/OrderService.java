@@ -20,6 +20,9 @@ import java.util.Map;
 @Service
 public class OrderService {
 
+    // Separates product name and variant label inside order_items.variant_name,
+    // e.g. "iPhone 18 Pro Max | 256GB - Do" (see placeOrder and toItemResponse)
+    private static final String NAME_SEPARATOR = " | ";
     // The app only supports paying with the UniGear wallet
     private static final String PAYMENT_METHOD = "E_WALLET";
     // Fixed shipping fee for each order (one order per store)
@@ -52,9 +55,15 @@ public class OrderService {
     // (no order, no stock change, no money taken).
     @Transactional
     public List<OrderResponse> placeOrder(Long userId, OrderRequest req) {
+        // 0. Lock this user's row first. If the customer clicks "Place order" twice,
+        //    the second request waits here until the first one commits. By then the cart
+        //    is already empty, so the second request gets 400 instead of a duplicate order.
+        User user = userDao.findByIdForUpdate(userId);
+
         // 1. Group the selected cart items by store
         Map<Long, List<CartItem>> itemsByStore = new LinkedHashMap<>();
         Map<Long, ProductVariant> variants = new LinkedHashMap<>();   // variantId -> variant (for the snapshot)
+        Map<Long, String> snapshotNames = new LinkedHashMap<>();      // variantId -> "product | variant"
         BigDecimal grandTotal = BigDecimal.ZERO;
 
         for (CartItem item : cartItemDao.findByUserId(userId)) {
@@ -64,6 +73,7 @@ public class OrderService {
             ProductVariant variant = getAvailableVariant(item.getVariantId());
             Product product = productDao.findById(variant.getProductId());
             variants.put(variant.getVariantId(), variant);
+            snapshotNames.put(variant.getVariantId(), product.getName() + NAME_SEPARATOR + variant.getName());
 
             List<CartItem> storeItems = itemsByStore.get(product.getStoreId());
             if (storeItems == null) {
@@ -78,8 +88,7 @@ public class OrderService {
             throw new AppException(HttpStatus.BAD_REQUEST, "Please select at least one item in your cart");
         }
 
-        // 2. Check the wallet balance before creating anything
-        User user = userDao.findById(userId);
+        // 2. Check the wallet balance before creating anything (user was loaded and locked in step 0)
         if (user.getBalance().compareTo(grandTotal) < 0) {
             throw new AppException(HttpStatus.BAD_REQUEST, "Insufficient wallet balance. Order total is "
                     + grandTotal + " but your balance is " + user.getBalance());
@@ -116,7 +125,7 @@ public class OrderService {
                 orderItem.setVariantId(cartItem.getVariantId());
                 orderItem.setQuantity(cartItem.getQuantity());
                 ProductVariant variant = variants.get(cartItem.getVariantId());
-                orderItem.setVariantName(variant.getName());
+                orderItem.setVariantName(snapshotNames.get(cartItem.getVariantId()));
                 orderItem.setUnitPrice(variant.getPrice());
                 orderItemDao.insert(orderItem);
             }
@@ -154,7 +163,7 @@ public class OrderService {
     }
 
     // PATCH /{id}: change status.
-    // Customer: cancel a PENDING order, or confirm "received" (SHIPPING -> DELIVERED).
+    // Customer: cancel a PENDING or CONFIRMED order, or confirm "received" (SHIPPING -> DELIVERED).
     // Seller: PENDING -> CONFIRMED -> SHIPPING, can cancel while PENDING or CONFIRMED.
     // Any cancel gives the money back to the customer's wallet and puts the stock back.
     // DELIVERED (customer received the order) is the moment the shop gets paid.
@@ -167,6 +176,7 @@ public class OrderService {
         boolean allowed;
         if ("CUSTOMER".equals(roleCode)) {
             allowed = ("PENDING".equals(from) && "CANCELLED".equals(to))
+                    || ("CONFIRMED".equals(from) && "CANCELLED".equals(to))
                     || ("SHIPPING".equals(from) && "DELIVERED".equals(to));
         } else {
             allowed = ("PENDING".equals(from) && "CONFIRMED".equals(to))
@@ -295,15 +305,24 @@ public class OrderService {
 
     private OrderItemResponse toItemResponse(OrderItem item) {
         // IncludeDeleted: old orders must still show products the seller deleted later.
-        // Name and price come from the snapshot in order_items, not from the variant now.
+        // Names and price come from the snapshot in order_items, not from the product/variant now.
         ProductVariant variant = variantDao.findByIdIncludeDeleted(item.getVariantId());
         Product product = productDao.findByIdIncludeDeleted(variant.getProductId());
 
         OrderItemResponse r = new OrderItemResponse();
         r.setVariantId(variant.getVariantId());
         r.setProductId(product.getProductId());
-        r.setProductName(product.getName());
-        r.setVariantName(item.getVariantName());
+        // variant_name was saved as "product name | variant label" at checkout: split it again
+        String snapshot = item.getVariantName();
+        int sep = snapshot.indexOf(NAME_SEPARATOR);
+        if (sep >= 0) {
+            r.setProductName(snapshot.substring(0, sep));
+            r.setVariantName(snapshot.substring(sep + NAME_SEPARATOR.length()));
+        } else {
+            // older rows saved before this change only have the variant label
+            r.setProductName(product.getName());
+            r.setVariantName(snapshot);
+        }
         if (variant.getImageUrl() != null) {
             r.setImageUrl(variant.getImageUrl());
         } else {
