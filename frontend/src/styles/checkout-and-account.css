@@ -797,13 +797,6 @@ body:has(:is(#checkout-receipt, #muc-da-luu):not([hidden])) > #main-content {
   border-radius: 50%;
   background: radial-gradient(circle, #6e6e73 55%, transparent 56%);
 }
-.checkout-location-close::before {
-  content: "";
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: url("../../assets/icons/xmark.circle.fill.svg") center / contain no-repeat;
-}
 .checkout-location-close:is(:hover, :focus-visible) {
   background: radial-gradient(circle, #424245 55%, transparent 56%);
 }
@@ -852,15 +845,6 @@ body:has(:is(#checkout-receipt, #muc-da-luu):not([hidden])) > #main-content {
 .checkout-location-fields select:focus-visible {
   border-color: var(--focus-ring);
   box-shadow: inset 0 0 0 1px var(--focus-ring);
-}
-.checkout-location-field::after {
-  position: absolute;
-  inset: 0 16px auto auto;
-  width: 13px;
-  height: 56px;
-  background: url("../../assets/icons/chevron.down.svg") center / contain no-repeat;
-  pointer-events: none;
-  content: "";
 }
 :is(.checkout-location-field label, .wallet-card dt) {
   color: #6e6e73;
@@ -937,7 +921,7 @@ body:has(:is(#checkout-receipt, #muc-da-luu):not([hidden])) > #main-content {
   -webkit-font-smoothing: antialiased;
 }
 input[type="checkbox"] {
-  appearance: none;
+  accent-color: #006edb;
   width: 16px;
   height: 16px;
   margin: .2em 0 0;
@@ -947,10 +931,6 @@ input[type="checkbox"] {
   cursor: pointer;
   flex: none;
   vertical-align: middle;
-}
-input[type="checkbox"]:checked {
-  border-color: #006edb;
-  background: #006edb url("../../assets/icons/checkmark.square.svg") center / 12px no-repeat;
 }
 @media (forced-colors: active) {
   input[type="checkbox"],
@@ -1151,17 +1131,6 @@ input[type="checkbox"]:checked {
 }
 .checkout-address-fields .checkout-field-stack div:has(> select[name="province"], > select[name="district"], > select[name="ward"]) {
   position: relative;
-}
-.checkout-address-fields .checkout-field-stack div:has(> select[name="province"], > select[name="district"], > select[name="ward"])::after {
-  content: "";
-  position: absolute;
-  top: 28px;
-  inset-inline-end: 17px;
-  width: 12px;
-  height: 7px;
-  transform: translateY(-50%);
-  background: url("../../assets/icons/chevron.down.svg") center / contain no-repeat;
-  pointer-events: none;
 }
 .checkout-address-fields .checkout-field-stack div:has(> select:disabled)::after {
   opacity: .45;
