@@ -89,6 +89,17 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- The web UI (frontend/) is packaged into the jar and served by Spring Boot at /unigear/,
+                 on the same origin as the API, so the session cookie works without CORS -->
+            <resource>
+                <directory>../frontend</directory>
+                <targetPath>static</targetPath>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
