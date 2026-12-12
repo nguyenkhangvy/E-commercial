@@ -73,23 +73,15 @@ function designCategoryMenu(groups = designMenuGroups, onSelect) {
       options.append(column);
     }
     group.append(options);
-    group.onpointerenter = event => {
-      if (event.pointerType === 'mouse') {
-        for (const sibling of panel.querySelectorAll('details')) sibling.open = sibling === group;
-      }
-    };
     panel.append(group);
   }
   panel.append(categoryButton('Tất cả sản phẩm', ''));
   menu.append(summary, backdrop, panel);
-  menu.onpointerenter = event => { if (event.pointerType === 'mouse') menu.open = true; };
-  menu.onpointerleave = event => {
-    if (event.pointerType === 'mouse' && !menu.contains(document.activeElement)) menu.open = false;
-  };
-  // A hover-open menu must stay open when its trigger is clicked.
-  let pointerType;
-  summary.onpointerdown = event => { pointerType = event.pointerType; };
-  summary.onclick = event => { if (event.detail && pointerType === 'mouse' && menu.open) event.preventDefault(); };
+  // Opens on click only (no hover), like a normal dropdown; the category list shows right away
+  summary.addEventListener('click', () => {
+    requestAnimationFrame(() => { const first = panel.querySelector('details'); if (menu.open && first) first.open = true; });
+  });
+  document.addEventListener('click', event => { if (menu.open && !menu.contains(event.target)) menu.open = false; });
   menu.ontoggle = () => {
     if (menu.open && !onSelect) {
       for (const button of panel.querySelectorAll('[data-menu-category]')) {
