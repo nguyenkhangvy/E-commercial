@@ -124,3 +124,17 @@ button.ai-advisor-link { border: 0; cursor: pointer; font: inherit; }
 .catalog-filters.filter-bar > form :is(button[type=submit], a) { min-height: 40px; justify-content: center; }
 .catalog-filters.filter-bar > form > p[role=alert] { grid-column: 1 / -1 !important; }
 html[data-theme="dark"] .catalog-filters.filter-bar > form { background: var(--card); }
+
+/* Dark mode inside the seller / admin workspace: its own styles set dark text and white bars, so force the
+   theme colors there (titles, labels, table text, the top bar) */
+html[data-theme="dark"] .workspace, html[data-theme="dark"] .workspace-content { background: var(--paper) !important; }
+html[data-theme="dark"] .workspace :is(h1, h2, h3, h4, p, label, span, strong, small, b, td, th, li, legend, dt, dd) {
+  color: var(--ink) !important;
+}
+html[data-theme="dark"] .workspace :is(.store-catalog-note, small) { color: var(--muted) !important; }
+html[data-theme="dark"] .workspace-content > header, html[data-theme="dark"] .workspace header {
+  background: var(--card) !important; color: var(--ink) !important; border-color: var(--line) !important;
+}
+html[data-theme="dark"] .workspace :is(table, tr, td, th) { background-color: var(--card) !important; }
+html[data-theme="dark"] .workspace .live-card, html[data-theme="dark"] .workspace section { background-color: var(--card) !important; }
+html[data-theme="dark"] .ai-advisor-link { background: #ea580c !important; color: #fff !important; }
