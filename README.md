@@ -13,7 +13,7 @@ Course project for **IT093IU – Web Application Development**, team **T03**.
 | Huỳnh Nguyễn Ngọc Quang | ITITWE24066 | Spring Boot setup, database schema, auth & sessions, products, cart, orders & wallet, seller product management |
 | Phạm Nguyễn Phúc An | ITITWE24030 | UI/UX design and frontend |
 
-- **Live demo:** _add the public URL after deployment_
+- **Live demo:** https://unigear.khangvy.id.vn
 - **Repository:** https://github.com/nguyenkhangvy/E-commercial
 
 ## Features
@@ -74,16 +74,13 @@ docs/
 
 ## Run locally
 
-1. **Database** – as MySQL root:
-   ```sql
-   CREATE DATABASE unigear CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-   CREATE USER 'unigear_dev'@'localhost' IDENTIFIED BY '<choose a password>';
-   GRANT ALL PRIVILEGES ON unigear.* TO 'unigear_dev'@'localhost';
-   ```
-   Then load the schema and the sample data:
+1. **Database** – `unigear.sql` drops and recreates the `unigear` database, so run it as MySQL **root**,
+   then create the application user and load the sample data:
    ```bash
-   mysql -u unigear_dev -p unigear < docs/database/unigear.sql
-   mysql -u unigear_dev -p unigear < docs/database/seed.sql
+   mysql -u root -p < docs/database/unigear.sql
+   mysql -u root -p -e "CREATE USER 'unigear_dev'@'localhost' IDENTIFIED BY '<choose a password>';
+                        GRANT ALL PRIVILEGES ON unigear.* TO 'unigear_dev'@'localhost';"
+   mysql -u root -p --default-character-set=utf8mb4 unigear < docs/database/seed.sql
    ```
 2. **Environment variables** – copy `backend/.env.example` to `backend/.env` and fill in the values
    (the file is git-ignored; never commit it).

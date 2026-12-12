@@ -17,7 +17,7 @@ async function product(page,id,query) {
   const picker=productOptionPicker(p.variants, value=>{
     select.value=value;
     select.onchange();
-  });
+  },(p.options||[]).map(o=>o.name));
   if(picker)variant.hidden=true;
   const selection=el('strong'), variantSummary=el('div','product-selection');
   variantSummary.append(selection,stockDetail);

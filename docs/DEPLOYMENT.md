@@ -1,5 +1,35 @@
 # Deployment guide
 
+Production: **https://unigear.khangvy.id.vn** – AWS EC2 (Ubuntu 24.04) + Nginx + Let's Encrypt, DNS at iNET.
+The `deploy/` folder automates the server setup; the manual steps below explain what it does.
+
+## Quick path (AWS EC2 + iNET DNS)
+
+1. **EC2:** launch Ubuntu Server 24.04 LTS, `t3.small` (2 GB RAM), 20 GB gp3, a key pair (`.pem`).
+   Security group: SSH 22 from *your IP only*, HTTP 80 and HTTPS 443 from anywhere. Allocate an **Elastic IP**
+   and associate it with the instance (the IP then never changes).
+2. **DNS at iNET:** domain `khangvy.id.vn` → DNS records → add **A** record, host `unigear`, value = the Elastic IP,
+   TTL 300. Check with `nslookup unigear.khangvy.id.vn`.
+3. **Build on your machine** (the jar then contains the API, the web UI and the product images):
+   `cd backend && ./mvnw clean package`
+4. **Copy to the server** (Windows PowerShell or Git Bash, from the repository root):
+   ```bash
+   scp -i key.pem backend/target/backend-0.0.1-SNAPSHOT.jar docs/database/unigear.sql docs/database/seed.sql \
+       deploy/setup-ec2.sh deploy/nginx-unigear.conf deploy/unigear.service ubuntu@<ELASTIC_IP>:~/
+   ```
+   (On Windows, if ssh complains about key permissions: right-click the .pem → Properties → Security →
+   keep only your own user with Read.)
+5. **Set up:** `ssh -i key.pem ubuntu@<ELASTIC_IP>` then `sudo bash setup-ec2.sh`.
+6. **Secrets:** `sudo nano /etc/unigear.env` → fill `OPENAI_API_KEY`, `MAIL_USERNAME`, `MAIL_PASSWORD`
+   (copy them from your local `backend/.env`), then `sudo systemctl restart unigear`.
+7. **HTTPS:** `sudo certbot --nginx -d unigear.khangvy.id.vn`, then add
+   `SERVER_SERVLET_SESSION_COOKIE_SECURE=true` to `/etc/unigear.env` and restart.
+8. **Check:** open https://unigear.khangvy.id.vn, log in with each test account, place an order,
+   ask the AI advisor; `journalctl -u unigear -f` must show no errors.
+
+The sections below describe each step in detail.
+
+
 UniGear is one Spring Boot application (API + static pages) plus one MySQL database. These steps deploy it on a
 Linux server (for example an AWS EC2 Ubuntu instance); any host that runs Java 17 and reaches a MySQL 8 database
 works the same way.

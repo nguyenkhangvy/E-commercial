@@ -178,11 +178,13 @@ async function makeDefaultAddress(id) {
 async function workspaceData() {
   if (currentRole() === 'ADMIN') {
     const [shops, users, products] = await Promise.all([get('admin/stores'), getAll('admin/users'), getAll('admin/products')]);
-    return {shops: shops.map(toStore), accounts: users.map(toAccount), products: products.map(toProduct)};
+    const names = new Map(shops.map(s => [s.storeId, s.name]));   // shop name column of the review table
+    return {shops: shops.map(toStore), accounts: users.map(toAccount),
+      products: products.map(p => ({...toProduct(p), shop: names.get(p.storeId) || ''}))};
   }
   const shop = await get('stores/me');
   const products = shop.status === 'ACTIVE' ? await get('stores/me/products') : [];
-  return {shops: [toStore(shop)], accounts: [], products: products.map(toProduct)};
+  return {shops: [toStore(shop)], accounts: [], products: products.map(p => ({...toProduct(p), shop: shop.name}))};
 }
 const productPath = id => currentRole() === 'ADMIN' ? 'admin/products/' + id : 'stores/me/products/' + id;
 async function productDetail(id) {
@@ -267,7 +269,8 @@ const saveIds = ids => { localStorage.setItem(savedKey(), JSON.stringify(ids)); 
 
 // ---------- routes: [method, pattern, handler(match, data, signal)] ----------
 const ROUTES = [
-  ['GET', /^sessions$/, (m, d, s) => get('sessions/me', s).then(toAccount)],
+  ['GET', /^sessions$/, (m, d, s) => get('sessions/current', s)
+    .then(u => u ? toAccount(u) : fail('Please log in first', 401))],
   ['POST', /^sessions$/, (m, d, s) => login(null, d, s)],
   ['DELETE', /^sessions$/, () => send('sessions', 'DELETE')],
   ['POST', /^users$/, (m, d) => send('users', 'POST', {fullName: d.fullName, password: d.password, email: d.email,
