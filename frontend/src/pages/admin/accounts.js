@@ -19,13 +19,13 @@ function adminAccountPage(page,data,query){
     }
     const fields=[
       readOnlyField('name','Họ tên',user.full_name),readOnlyField('email','Email',user.email),
-      readOnlyField('phone','Điện thoại',user.phone),readOnlyField('role','Vai trò • chỉ đọc',user.code),
+      readOnlyField('phone','Điện thoại',user.phone),readOnlyField('role','Vai trò',user.code),
       ...(user.code==='SELLER'?[readOnlyField('shop','Cửa hàng • chỉ đọc',shop?.name||'Chưa có cửa hàng')]:[]),
       readOnlyField('status','Trạng thái',user.status),
       ...(user.code==='SELLER'?[readOnlyField('wallet','Ví','DEMO_VND')]:[])
     ];
     managementHeading(page,'Chi tiết tài khoản '+({CUSTOMER:'Customer',SELLER:'Seller',ADMIN:'Admin'})[user.code],
-      accountCode(user.user_id)+' • Vai trò cố định từ khi tạo');
+      accountCode(user.user_id));
     if(user.code==='CUSTOMER')page.append(el('p','rating-notice','Vô hiệu hóa tài khoản sẽ giữ lại lịch sử đơn hàng và giao dịch.'));
     const info=card(),grid=el('div','registration-grid live-form');
     grid.append(...fields);
@@ -33,6 +33,14 @@ function adminAccountPage(page,data,query){
     const actions=sellerActions(link('Về danh sách',adminAccounts));
     if(canDisable)actions.prepend(link('Vô hiệu hóa',url+'&disable=1','design-action seller-danger'));
     if(['CUSTOMER','SELLER'].includes(user.code))actions.append(link('Xem ví',adminWallet+'?wallet='+user.user_id));
+    if(!shop&&String(user.user_id)!==String(account.id)&&['CUSTOMER','ADMIN'].includes(user.code)){
+      const to=user.code==='CUSTOMER'?'ADMIN':'CUSTOMER';
+      actions.append(button('Đổi vai trò thành '+to,async()=>{
+        if(!confirm('Đổi vai trò của '+user.full_name+' thành '+to+'?'))return;
+        await api('shop/accounts/'+user.user_id+'/role','PUT',{role:to});
+        tell('Đã đổi vai trò.');await render();
+      }));
+    }
     if(shop)actions.append(link('Xem shop','#quan-ly/chi-tiet-cua-hang?id='+shop.store_id));
     page.append(info,actions);
     if(user.code==='ADMIN')page.append(el('p','rating-notice','Tài khoản quản trị sàn không có ví demo.'));

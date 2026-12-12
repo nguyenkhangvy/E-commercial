@@ -128,4 +128,8 @@ public class StoreService {
         storeDao.updateProfile(store.getStoreId(), req.getName().trim(), req.getPhone(), req.getAddress().trim());
         return toResponse(storeDao.findById(store.getStoreId()));
     }
+
+    public boolean hasStore(Long ownerId) {
+        return storeDao.findByOwnerId(ownerId) != null;
+    }
 }
