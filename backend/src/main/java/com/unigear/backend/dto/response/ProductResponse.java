@@ -19,6 +19,7 @@ public class ProductResponse {
     String name;
     String description;
     String thumbnailUrl;
+    String status;         // PENDING, APPROVED, REJECTED, HIDDEN (useful on the seller screen)
     LocalDateTime createdAt;
     String categoryName;
     BigDecimal minPrice;
