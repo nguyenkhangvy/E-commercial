@@ -16,10 +16,10 @@ public class OrderItemDao {
     }
 
     public int insert(OrderItem i){
-        String sql = "insert into order_items(variant_id, order_id, quantity, variant_name, unit_price) "
-                + "values(?,?,?,?,?)";
+        String sql = "insert into order_items(variant_id, order_id, quantity, product_name, variant_name, unit_price) "
+                + "values(?,?,?,?,?,?)";
         return jdbc.update(sql, i.getVariantId(), i.getOrderId(), i.getQuantity(),
-                i.getVariantName(), i.getUnitPrice());
+                i.getProductName(), i.getVariantName(), i.getUnitPrice());
     }
 
     public List<OrderItem> findByOrderId(Long orderId){

@@ -14,6 +14,7 @@ public class OrderItemRowMapper implements RowMapper<OrderItem> {
         i.setOrderId(rs.getLong("order_id"));
         i.setVariantId(rs.getLong("variant_id"));
         i.setQuantity(rs.getInt("quantity"));
+        i.setProductName(rs.getString("product_name"));
         i.setVariantName(rs.getString("variant_name"));
         i.setUnitPrice(rs.getBigDecimal("unit_price"));
         return i;

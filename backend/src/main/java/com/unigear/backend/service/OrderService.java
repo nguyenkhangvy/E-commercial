@@ -20,9 +20,6 @@ import java.util.Map;
 @Service
 public class OrderService {
 
-    // Separates product name and variant label inside order_items.variant_name,
-    // e.g. "iPhone 18 Pro Max | 256GB - Do" (see placeOrder and toItemResponse)
-    private static final String NAME_SEPARATOR = " | ";
     // The app only supports paying with the UniGear wallet
     private static final String PAYMENT_METHOD = "E_WALLET";
     // Fixed shipping fee for each order (one order per store)
@@ -63,7 +60,7 @@ public class OrderService {
         // 1. Group the selected cart items by store
         Map<Long, List<CartItem>> itemsByStore = new LinkedHashMap<>();
         Map<Long, ProductVariant> variants = new LinkedHashMap<>();   // variantId -> variant (for the snapshot)
-        Map<Long, String> snapshotNames = new LinkedHashMap<>();      // variantId -> "product | variant"
+        Map<Long, String> productNames = new LinkedHashMap<>();       // variantId -> product name (for the snapshot)
         BigDecimal grandTotal = BigDecimal.ZERO;
 
         for (CartItem item : cartItemDao.findByUserId(userId)) {
@@ -73,7 +70,7 @@ public class OrderService {
             ProductVariant variant = getAvailableVariant(item.getVariantId());
             Product product = productDao.findById(variant.getProductId());
             variants.put(variant.getVariantId(), variant);
-            snapshotNames.put(variant.getVariantId(), product.getName() + NAME_SEPARATOR + variant.getName());
+            productNames.put(variant.getVariantId(), product.getName());
 
             List<CartItem> storeItems = itemsByStore.get(product.getStoreId());
             if (storeItems == null) {
@@ -125,7 +122,8 @@ public class OrderService {
                 orderItem.setVariantId(cartItem.getVariantId());
                 orderItem.setQuantity(cartItem.getQuantity());
                 ProductVariant variant = variants.get(cartItem.getVariantId());
-                orderItem.setVariantName(snapshotNames.get(cartItem.getVariantId()));
+                orderItem.setProductName(productNames.get(cartItem.getVariantId()));
+                orderItem.setVariantName(variant.getName());
                 orderItem.setUnitPrice(variant.getPrice());
                 orderItemDao.insert(orderItem);
             }
@@ -312,17 +310,8 @@ public class OrderService {
         OrderItemResponse r = new OrderItemResponse();
         r.setVariantId(variant.getVariantId());
         r.setProductId(product.getProductId());
-        // variant_name was saved as "product name | variant label" at checkout: split it again
-        String snapshot = item.getVariantName();
-        int sep = snapshot.indexOf(NAME_SEPARATOR);
-        if (sep >= 0) {
-            r.setProductName(snapshot.substring(0, sep));
-            r.setVariantName(snapshot.substring(sep + NAME_SEPARATOR.length()));
-        } else {
-            // older rows saved before this change only have the variant label
-            r.setProductName(product.getName());
-            r.setVariantName(snapshot);
-        }
+        r.setProductName(item.getProductName());
+        r.setVariantName(item.getVariantName());
         if (variant.getImageUrl() != null) {
             r.setImageUrl(variant.getImageUrl());
         } else {

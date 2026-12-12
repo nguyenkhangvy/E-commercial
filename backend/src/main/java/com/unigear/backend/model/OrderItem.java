@@ -15,6 +15,7 @@ public class OrderItem {
     Long orderId;
     Long variantId;
     Integer quantity;
+    String productName;     // snapshot at checkout: renaming the product later does not touch old orders
     String variantName;     // snapshot at checkout, e.g. "256GB - Den"
     BigDecimal unitPrice;   // snapshot at checkout: later price changes do not touch old orders
 }
