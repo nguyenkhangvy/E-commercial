@@ -30,19 +30,6 @@ function tell(text) {
   notice.textContent=text; notice.hidden=false;
   clearTimeout(noticeTimer); noticeTimer=setTimeout(()=>notice.hidden=true,5500);
 }
-async function api(path,method='GET',data,signal) {
-  const multipart=data instanceof FormData;
-  const res=await fetch('api/'+path,{method,headers:{...(!multipart?{'Content-Type':'application/json'}:{}),'X-UniGear-Action':'setup'},
-    body:multipart||data===undefined?data:JSON.stringify(data),cache:'no-store',signal});
-  const text=await res.text();
-  let result;
-  try { result=text?JSON.parse(text):null; } catch { result=null; }
-  if(!res.ok) {
-    const error=new Error(result?.details?.join(' · ') || 'Yêu cầu chưa thực hiện được. Vui lòng thử lại.');
-    error.status=res.status; throw error;
-  }
-  return result;
-}
 function button(label,task,style='design-action') {
   const b=storeButton(label,async()=>{
     b.disabled=true;
