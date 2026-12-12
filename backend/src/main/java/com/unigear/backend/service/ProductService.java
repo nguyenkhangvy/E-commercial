@@ -84,6 +84,7 @@ public class ProductService {
         r.setName(p.getName());
         r.setDescription(p.getDescription());
         r.setThumbnailUrl(p.getThumbnailUrl());
+        r.setStatus(p.getStatus());
         r.setCreatedAt(p.getCreatedAt());
 
         r.setMinPrice(variantDao.findMinPrice(p.getProductId()));

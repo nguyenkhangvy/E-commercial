@@ -3,9 +3,15 @@ package com.unigear.backend.dao;
 import com.unigear.backend.dao.mapper.ProductVariantRowMapper;
 import com.unigear.backend.model.ProductVariant;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.PreparedStatementCreator;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.util.List;
 
 @Repository
@@ -68,5 +74,42 @@ public class ProductVariantDao{
         return list.get(0);
     }
 
+    // Seller adds a variant and gets back the new variant_id
+    public Long insert(ProductVariant v) {
+        final String sql = "insert into product_variants(product_id, price, stock, image_url) values (?,?,?,?)";
+        final ProductVariant variant = v;
+        KeyHolder keyHolder = new GeneratedKeyHolder();
 
+        jdbc.update(new PreparedStatementCreator() {
+            @Override
+            public PreparedStatement createPreparedStatement(Connection con) throws SQLException {
+                PreparedStatement ps = con.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS);
+                ps.setLong(1, variant.getProductId());
+                ps.setBigDecimal(2, variant.getPrice());
+                ps.setInt(3, variant.getStock());
+                ps.setString(4, variant.getImageUrl());
+                return ps;
+            }
+        }, keyHolder);
+        return keyHolder.getKey().longValue();
+    }
+
+    // Seller changes price / stock / image of one variant.
+    // Old orders are not affected: order_items keeps its own unit_price snapshot
+    public int update(ProductVariant v) {
+        String sql = "update product_variants set price = ?, stock = ?, image_url = ? "
+                + "where variant_id = ? and deleted_at is null";
+        return jdbc.update(sql, v.getPrice(), v.getStock(), v.getImageUrl(), v.getVariantId());
+    }
+
+    public int softDelete(Long variantId) {
+        String sql = "update product_variants set deleted_at = now() where variant_id = ? and deleted_at is null";
+        return jdbc.update(sql, variantId);
+    }
+
+    // When a product is deleted, all of its variants are deleted too
+    public int softDeleteByProductId(Long productId) {
+        String sql = "update product_variants set deleted_at = now() where product_id = ? and deleted_at is null";
+        return jdbc.update(sql, productId);
+    }
 }
