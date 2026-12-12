@@ -87,6 +87,19 @@ POST /products
 }
 ```
 
+## Seller: image upload
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/uploads/images` | `multipart/form-data`, image in the field `file` → 201 `{fileId, url, contentType, sizeBytes, width, height, createdAt}` |
+| GET | `/uploads/images` | own images, newest first |
+| DELETE | `/uploads/images/{fileId}` | 204; 409 while a product or variant uses the image; another seller's image → 404 |
+
+Rules: JPEG or PNG only, at most 5 MB (413 above) and 40 megapixels. The type is read from the file's first bytes and
+the header must parse; the file name and `Content-Type` sent by the browser are ignored (400 for a renamed or broken
+file). Files get a random name and are served at `GET /unigear/uploads/images/{name}`. Put the returned `url` in
+`thumbnailUrl` / `imageUrl`; using an uploaded image of another seller returns 400.
+
 ## Cart, orders and wallet
 
 | Method | Path | Who | Notes |

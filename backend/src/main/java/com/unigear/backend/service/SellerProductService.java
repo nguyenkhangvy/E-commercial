@@ -42,15 +42,18 @@ public class SellerProductService {
     private final StoreDao storeDao;
     private final CategoryDao categoryDao;
     private final ProductService productService;
+    private final UploadService uploadService;
 
     public SellerProductService(ProductDao productDao, ProductVariantDao variantDao, ProductOptionDao optionDao,
-                                StoreDao storeDao, CategoryDao categoryDao, ProductService productService) {
+                                StoreDao storeDao, CategoryDao categoryDao, ProductService productService,
+                                UploadService uploadService) {
         this.productDao = productDao;
         this.variantDao = variantDao;
         this.optionDao = optionDao;
         this.storeDao = storeDao;
         this.categoryDao = categoryDao;
         this.productService = productService;
+        this.uploadService = uploadService;
     }
 
     // ---------- Product ----------
@@ -67,6 +70,11 @@ public class SellerProductService {
     public ProductResponse create(Long sellerId, ProductRequest req) {
         Store store = requireActiveStore(sellerId);
         requireCategory(req.getCategoryId());
+        // An uploaded image may only be used by the seller who uploaded it
+        uploadService.requireUsableImage(sellerId, req.getThumbnailUrl());
+        for (VariantRequest v : req.getVariants()) {
+            uploadService.requireUsableImage(sellerId, v.getImageUrl());
+        }
 
         // 1. The product row
         Product p = new Product();
@@ -126,6 +134,7 @@ public class SellerProductService {
     public ProductResponse update(Long sellerId, Long productId, ProductUpdateRequest req) {
         Product p = requireOwnProduct(sellerId, productId);
         requireCategory(req.getCategoryId());
+        uploadService.requireUsableImage(sellerId, req.getThumbnailUrl());
 
         p.setCategoryId(req.getCategoryId());
         p.setName(req.getName().trim());
@@ -154,6 +163,7 @@ public class SellerProductService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ProductResponse addVariant(Long sellerId, Long productId, VariantRequest req) {
         requireOwnProduct(sellerId, productId);   // locks the product row, see requireOwnProduct
+        uploadService.requireUsableImage(sellerId, req.getImageUrl());
 
         // value_id keys of the variants that already exist, e.g. "12,40", to block duplicates
         Set<String> usedKeys = new HashSet<>(optionDao.findVariantValueKeys(productId));
@@ -167,6 +177,7 @@ public class SellerProductService {
     public ProductResponse updateVariant(Long sellerId, Long productId, Long variantId, VariantUpdateRequest req) {
         requireOwnProduct(sellerId, productId);
         ProductVariant v = requireVariantOfProduct(productId, variantId);
+        uploadService.requireUsableImage(sellerId, req.getImageUrl());
 
         v.setPrice(req.getPrice());
         v.setStock(req.getStock());

@@ -6,7 +6,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -59,6 +63,24 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ErrorDetailResponse> handleMethodNotAllowed(HttpRequestMethodNotSupportedException e){
         return buildResponse(HttpStatus.METHOD_NOT_ALLOWED, List.of("Method " + e.getMethod() + " is not supported"));
+    }
+
+    // Upload bigger than spring.servlet.multipart limits -> 413 instead of a 500
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorDetailResponse> handleTooLarge(MaxUploadSizeExceededException e) {
+        return buildResponse(HttpStatus.CONTENT_TOO_LARGE, List.of("File is too large: the limit is 5 MB"));
+    }
+
+    // Multipart request without the "file" field, or a broken multipart body -> 400
+    @ExceptionHandler({MissingServletRequestPartException.class, MultipartException.class})
+    public ResponseEntity<ErrorDetailResponse> handleBadUpload(Exception e) {
+        return buildResponse(HttpStatus.BAD_REQUEST, List.of("Send the image as multipart/form-data in the 'file' field"));
+    }
+
+    // Body in a format the endpoint does not take (e.g. JSON sent to the upload endpoint) -> 415
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorDetailResponse> handleMediaType(HttpMediaTypeNotSupportedException e) {
+        return buildResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE, List.of("Content type " + e.getContentType() + " is not supported"));
     }
 
     @ExceptionHandler(Exception.class)
