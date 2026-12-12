@@ -199,7 +199,7 @@ async function sellerProductDetail(page,data,id,query) {
       const params={detail:1,variant:key,...(query.has('filter')?{filter:1}:{})};
       location.hash=sellerProductUrl(id,params);
     };
-    const options=productOptionPicker(available.map(v=>({variantId:v.variant_id,name:v.name})),changeVariant);
+    const options=productOptionPicker(available.map(v=>({variantId:v.variant_id,name:v.name})),changeVariant,(detail.options||[]).map(o=>o.name));
     if(options){options.update(selected.variant_id);editor.append(options.element);}
     const selection=el('div','seller-variant-selection');
     selection.append(el('strong','','Đang chỉnh: '+selected.name.replaceAll(' / ',' • ')),el('p','store-catalog-note','Mã loại: '+(selected.sku||selected.variant_id)+' • Tồn kho: '+selected.stock));

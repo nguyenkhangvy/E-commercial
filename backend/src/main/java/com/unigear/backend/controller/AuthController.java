@@ -39,6 +39,17 @@ public class AuthController {
         return ResponseEntity.status(HttpStatus.OK).body(userService.getById(userId));
     }
 
+    // Who is logged in, without an error when nobody is: 200 with the user, or 200 with an empty body.
+    // The web UI calls this on every page load, so a guest visit does not log a 401 in the browser console.
+    @GetMapping("/current")
+    public ResponseEntity<UserResponse> current(HttpSession session) {
+        Object userId = session.getAttribute(AuthHelper.SESSION_USER_ID);
+        if (userId == null) {
+            return ResponseEntity.ok().build();
+        }
+        return ResponseEntity.ok(userService.getById((Long) userId));
+    }
+
     @DeleteMapping
     public ResponseEntity<Void> logout(HttpSession session){
         session.invalidate();
