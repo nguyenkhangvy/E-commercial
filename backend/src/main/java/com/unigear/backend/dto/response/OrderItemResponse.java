@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class OrderItemResponse {
+    Long orderItemId;     // used to rate this line after delivery
     Long variantId;
     Long productId;
     String productName;
