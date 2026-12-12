@@ -31,11 +31,17 @@ admin = login('admin@unigear.test')
 check('chưa đăng nhập -> 401', call(anon, 'GET', '/conversations')[0], 401)
 check('admin không chat -> 403', call(admin, 'GET', '/conversations')[0], 403)
 check('seller không tự mở hội thoại -> 403', call(s1, 'POST', '/conversations', {'storeId': 2})[0], 403)
-check('shop PENDING -> 404', call(c1, 'POST', '/conversations', {'storeId': 5})[0], 404)
+pending = call(admin, 'GET', '/admin/stores?status=PENDING')[1] or []
+if pending:
+    check('shop PENDING -> 404', call(c1, 'POST', '/conversations', {'storeId': pending[0]['storeId']})[0], 404)
+else:
+    print('SKIP shop PENDING -> 404 (no PENDING shop left; reset seed to run it)')
 code, room = call(c1, 'POST', '/conversations', {'storeId': 1}); check('customer1 mở chat với shop 1', code, 200)
 rid = room['chatRoomId']
 check('mở lại -> cùng 1 hội thoại', call(c1, 'POST', '/conversations', {'storeId': 1})[1]['chatRoomId'], rid)
 
+call(s1, 'GET', f'/conversations/{rid}/messages')        # seller reads everything -> unread starts at 0
+before = (call(c1, 'GET', f'/conversations/{rid}/messages')[1] or [{'messageId': 0}])[-1]['messageId']
 cid = str(uuid.uuid4())
 code, m1 = call(c1, 'POST', f'/conversations/{rid}/messages', msg('Shop ơi iPhone 17 còn hàng không?', cid)); check('gửi tin -> 201', code, 201)
 code, again = call(c1, 'POST', f'/conversations/{rid}/messages', msg('Shop ơi iPhone 17 còn hàng không?', cid))
@@ -53,7 +59,7 @@ check('seller2 (shop khác) đọc -> 404', call(s2, 'GET', f'/conversations/{ri
 code, lst = call(s1, 'GET', '/conversations')
 mine = [c for c in lst if c['chatRoomId'] == rid][0]
 check('seller1 thấy hội thoại, tên khách, 3 tin chưa đọc', (code, mine['partnerName'], mine['unreadCount']), (200, 'Nguyễn Văn An', 3))
-code, hist = call(s1, 'GET', f'/conversations/{rid}/messages')
+code, hist = call(s1, 'GET', f'/conversations/{rid}/messages?afterId={before}')
 check('seller1 đọc lịch sử (cũ -> mới), không bị trùng', [m['content'][:10] for m in hist][:1] + [len(hist)], ['Shop ơi iP', 3])
 check('nội dung HTML được lưu nguyên dạng chữ', hist[-1]['content'], xss)
 check('sau khi đọc: unread = 0', [c['unreadCount'] for c in call(s1, 'GET', '/conversations')[1] if c['chatRoomId'] == rid], [0])
