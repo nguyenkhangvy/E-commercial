@@ -8,6 +8,12 @@ import com.unigear.backend.dto.response.UserResponse;
 import com.unigear.backend.exception.AppException;
 import com.unigear.backend.model.Role;
 import com.unigear.backend.model.User;
+import com.unigear.backend.dto.request.ChangePasswordRequest;
+import com.unigear.backend.dto.request.UpdateProfileRequest;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -94,5 +100,61 @@ public class UserService {
         res.setStatus(user.getStatus());
         res.setBalance(user.getBalance());
         return res;
+    }
+
+    // ---------- Admin ----------
+
+    public List<UserResponse> adminList() {
+        Map<Integer, String> roleCodes = new HashMap<>();
+        for (Role r : roleDao.findAll()) {
+            roleCodes.put(r.getRoleId(), r.getCode());     // one query for roles, not one per user
+        }
+        List<UserResponse> result = new ArrayList<>();
+        for (User u : userDao.findAll()) {
+            result.add(toResponse(u, roleCodes.get(u.getRoleId())));
+        }
+        return result;
+    }
+
+    // Lock (DISABLED) or unlock (ACTIVE) a user; an admin cannot lock him/herself
+    public UserResponse changeStatus(Long adminId, Long userId, String newStatus) {
+        String target = newStatus.trim().toUpperCase();
+        if (!"ACTIVE".equals(target) && !"DISABLED".equals(target)) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "Status must be ACTIVE or DISABLED");
+        }
+        if (adminId.equals(userId)) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "You cannot change your own status");
+        }
+        User user = userDao.findById(userId);
+        if (user == null) {
+            throw new AppException(HttpStatus.NOT_FOUND, "User not found");
+        }
+        userDao.updateStatus(userId, target);
+        user.setStatus(target);
+        return toResponse(user, roleDao.findById(user.getRoleId()).getCode());
+    }
+
+    // ---------- Profile of the logged-in user ----------
+
+    public UserResponse updateProfile(Long userId, UpdateProfileRequest req) {
+        getById(userId);                                    // 404 / 403 checks
+        String phone = req.getPhone() == null || req.getPhone().isBlank() ? null : req.getPhone().trim();
+        userDao.updateProfile(userId, req.getFullName().trim(), phone);
+        return getById(userId);
+    }
+
+    public void changePassword(Long userId, ChangePasswordRequest req) {
+        User user = userDao.findById(userId);
+        if (user == null) {
+            throw new AppException(HttpStatus.NOT_FOUND, "User not found");
+        }
+        // BCrypt cannot be decrypted: matches() hashes the typed password with the stored salt and compares
+        if (!encoder.matches(req.getOldPassword(), user.getPassword())) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "Old password is incorrect");
+        }
+        if (req.getOldPassword().equals(req.getNewPassword())) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "New password must be different from the old one");
+        }
+        userDao.updatePassword(userId, encoder.encode(req.getNewPassword()));
     }
 }

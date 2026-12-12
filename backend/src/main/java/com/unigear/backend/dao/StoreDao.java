@@ -48,4 +48,14 @@ public class StoreDao {
         String sql = "select * from stores where status = ? order by store_id desc";
         return jdbc.query(sql, new StoreRowMapper(), status);
     }
+
+    public List<Store> findAll() {
+        String sql = "select * from stores order by store_id desc";
+        return jdbc.query(sql, new StoreRowMapper());
+    }
+
+    public int updateStatus(Long storeId, String status) {
+        String sql = "update stores set status = ? where store_id = ?";
+        return jdbc.update(sql, status, storeId);
+    }
 }

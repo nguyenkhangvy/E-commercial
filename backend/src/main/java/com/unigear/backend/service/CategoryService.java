@@ -43,4 +43,41 @@ public class CategoryService {
         }
         return responseList;
     }
+
+    public CategoryResponse create(String name) {
+        String clean = name.trim();
+        if (categoryDao.existsByName(clean, null)) {
+            throw new AppException(HttpStatus.CONFLICT, "Category already exists");
+        }
+        categoryDao.insert(clean);
+        return categoryDao.findAll().stream()
+                .filter(c -> c.getName().equalsIgnoreCase(clean))
+                .findFirst().map(this::toResponse).orElseThrow();
+    }
+
+    public CategoryResponse update(Long id, String name) {
+        requireCategory(id);
+        String clean = name.trim();
+        if (categoryDao.existsByName(clean, id)) {
+            throw new AppException(HttpStatus.CONFLICT, "Category already exists");
+        }
+        categoryDao.update(id, clean);
+        return toResponse(categoryDao.findById(id));
+    }
+
+    public void delete(Long id) {
+        requireCategory(id);
+        if (categoryDao.countProducts(id) > 0) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "Category still has products");
+        }
+        categoryDao.delete(id);
+    }
+
+    private Category requireCategory(Long id) {
+        Category c = categoryDao.findById(id);
+        if (c == null) {
+            throw new AppException(HttpStatus.NOT_FOUND, "Category not found");
+        }
+        return c;
+    }
 }
