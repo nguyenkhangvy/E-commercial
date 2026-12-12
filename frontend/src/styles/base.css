@@ -1362,12 +1362,6 @@ dialog::backdrop{background:#17221999}
   font-size: .75rem;
   font-weight: 500;
 }
-#search-suggestions button::before{
-  content:"";
-  flex:0 0 9px;
-  height:9px;
-  background:url("../../assets/icons/arrow.forward-web.svg") center / contain no-repeat;
-}
 .cart-sign-in {
   margin: 22px 0 0;
   font-size: .75rem;

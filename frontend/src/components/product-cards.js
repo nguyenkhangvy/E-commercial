@@ -11,7 +11,7 @@ if (storeUrl.searchParams.get('design') === 'figma') {
   storeUrl.searchParams.delete('design');
   location.replace(storeUrl.href);
 }
-const storeLayout = storeUrl.searchParams.get('view') !== 'classic';
+
 const featuredDesignProducts = [
   {id: 8, name: 'Chuột Uni M1', category: 'Chuột', price: 100000, shop: 'TechNest', image: 'mouse', stars: '4.8', ratings: 128, views: 1280},
   {id: 6, name: 'Bàn phím K68', category: 'Bàn phím', price: 450000, shop: 'CampusGear', image: 'keyboard', stars: '4.9', ratings: 86, views: 870},

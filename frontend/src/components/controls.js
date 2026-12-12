@@ -90,7 +90,7 @@ async function confirmCatalogDisable(title, description, confirmLabel = 'VÃ´ hiá
   dialog.querySelector('[value="confirm"]').textContent = confirmLabel;
   const workspace = document.activeElement?.closest('.workspace-content');
   const sourcePage = location.hash;
-  openStoreRemoval(dialog, needsReason && storeLayout && Boolean(workspace), workspace);
+  openStoreRemoval(dialog, needsReason && Boolean(workspace), workspace);
   await new Promise(resolve => dialog.addEventListener('close', resolve, {once: true}));
   if (dialog.returnValue !== 'confirm' || location.hash !== sourcePage) return false;
   return needsReason ? field.value.trim() : true;
