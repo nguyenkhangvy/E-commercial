@@ -2,12 +2,17 @@ package com.unigear.backend.controller;
 
 import com.unigear.backend.config.AuthHelper;
 import com.unigear.backend.dto.request.CategoryRequest;
+import com.unigear.backend.dto.request.OrderFilter;
+import com.unigear.backend.dto.request.ProductFilter;
+import com.unigear.backend.dto.request.UserFilter;
 import com.unigear.backend.dto.request.StatusRequest;
 import com.unigear.backend.dto.response.CategoryResponse;
+import com.unigear.backend.dto.response.OrderResponse;
 import com.unigear.backend.dto.response.ProductResponse;
 import com.unigear.backend.dto.response.StoreResponse;
 import com.unigear.backend.dto.response.UserResponse;
 import com.unigear.backend.service.CategoryService;
+import com.unigear.backend.service.OrderService;
 import com.unigear.backend.service.ProductService;
 import com.unigear.backend.service.StoreService;
 import com.unigear.backend.service.UserService;
@@ -28,22 +33,41 @@ public class AdminController {
     private final StoreService storeService;
     private final UserService userService;
     private final ProductService productService;
+    private final OrderService orderService;
 
     public AdminController(CategoryService categoryService, StoreService storeService, UserService userService,
-                           ProductService productService) {
+                           ProductService productService, OrderService orderService) {
         this.categoryService = categoryService;
         this.storeService = storeService;
         this.userService = userService;
         this.productService = productService;
+        this.orderService = orderService;
+    }
+
+    // ---------- Orders (follow every order of the marketplace) ----------
+
+    // Same filters as GET /orders, plus ?storeId= and ?userId= to look at one shop or one customer
+    @GetMapping("/admin/orders")
+    public ResponseEntity<List<OrderResponse>> listOrders(OrderFilter filter,
+                                                          @RequestParam(name = "page", required = false) Integer page,
+                                                          @RequestParam(name = "size", required = false) Integer size,
+                                                          @RequestParam(name = "sort", required = false) String sort,
+                                                          HttpSession session) {
+        Long adminId = AuthHelper.requireRole(session, ADMIN);
+        return orderService.search(adminId, ADMIN, true, filter, page, size, sort).toResponseEntity();
     }
 
     // ---------- Products (review) ----------
 
+    // Same filters, sort and paging as GET /products, plus ?status=PENDING|APPROVED|REJECTED|HIDDEN
     @GetMapping("/admin/products")
-    public ResponseEntity<List<ProductResponse>> listProducts(@RequestParam(name = "status", required = false) String status,
+    public ResponseEntity<List<ProductResponse>> listProducts(ProductFilter filter,
+                                                              @RequestParam(name = "page", required = false) Integer page,
+                                                              @RequestParam(name = "size", required = false) Integer size,
+                                                              @RequestParam(name = "sort", required = false) String sort,
                                                               HttpSession session) {
         AuthHelper.requireRole(session, ADMIN);
-        return ResponseEntity.ok(productService.adminList(status));
+        return productService.searchPage(filter, page, size, sort, false).toResponseEntity();
     }
 
     // Detail of any product, also PENDING ones (the public /products/{id} only shows APPROVED products)
@@ -101,10 +125,15 @@ public class AdminController {
 
     // ---------- Users ----------
 
+    // ?q=&role=SELLER&status=ACTIVE&minBalance=&maxBalance=&sort=balance:desc&page=1&size=20
     @GetMapping("/admin/users")
-    public ResponseEntity<List<UserResponse>> listUsers(HttpSession session) {
+    public ResponseEntity<List<UserResponse>> listUsers(UserFilter filter,
+                                                        @RequestParam(name = "page", required = false) Integer page,
+                                                        @RequestParam(name = "size", required = false) Integer size,
+                                                        @RequestParam(name = "sort", required = false) String sort,
+                                                        HttpSession session) {
         AuthHelper.requireRole(session, ADMIN);
-        return ResponseEntity.ok(userService.adminList());
+        return userService.adminSearch(filter, page, size, sort).toResponseEntity();
     }
 
     @PatchMapping("/admin/users/{id}")

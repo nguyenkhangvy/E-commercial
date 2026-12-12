@@ -2,6 +2,8 @@ package com.unigear.backend.dao;
 
 
 import com.unigear.backend.dao.mapper.ProductRowMapper;
+import com.unigear.backend.dto.request.PageQuery;
+import com.unigear.backend.dto.request.ProductFilter;
 import com.unigear.backend.model.Product;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.PreparedStatementCreator;
@@ -14,6 +16,7 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Repository
 public class ProductDao {
@@ -60,8 +63,91 @@ public class ProductDao {
         return jdbc.query(sql.toString(), new ProductRowMapper(), params.toArray());
     }
 
+    // Fields a client may sort by, and the SQL behind each one. Only these strings ever reach ORDER BY.
+    public static final Map<String, String> SORT_COLUMNS = Map.of(
+            "name", "p.name",
+            "price", "min_price",
+            "createdAt", "p.created_at");
+
+    private static final String MIN_PRICE = "(select min(v.price) from product_variants v "
+            + "where v.product_id = p.product_id and v.deleted_at is null)";
+
+    // One page of the product list: public (APPROVED products of ACTIVE stores) or admin (any status)
+    public List<Product> searchPage(ProductFilter f, boolean publicOnly, PageQuery page) {
+        StringBuilder sql = new StringBuilder("select p.*, " + MIN_PRICE + " as min_price ");
+        List<Object> params = new ArrayList<>();
+        appendSearchFromWhere(sql, params, f, publicOnly);
+        sql.append(page.orderBy(SORT_COLUMNS, "p.created_at desc, p.product_id desc", "p.product_id desc"));
+        sql.append(" limit ? offset ?");
+        params.add(page.getSize());
+        params.add(page.offset());
+        return jdbc.query(sql.toString(), new ProductRowMapper(), params.toArray());
+    }
+
+    // How many products match the same filters (for "Showing 21-40 of 156")
+    public long countSearch(ProductFilter f, boolean publicOnly) {
+        StringBuilder sql = new StringBuilder("select count(*) ");
+        List<Object> params = new ArrayList<>();
+        appendSearchFromWhere(sql, params, f, publicOnly);
+        Long count = jdbc.queryForObject(sql.toString(), Long.class, params.toArray());
+        return count == null ? 0 : count;
+    }
+
+    // FROM + WHERE shared by the page query and the count query, so the two always agree.
+    // Every value goes in as a "?" parameter (no string concatenation of user input).
+    private void appendSearchFromWhere(StringBuilder sql, List<Object> params, ProductFilter f, boolean publicOnly) {
+        sql.append("from products p join stores s on s.store_id = p.store_id "
+                + "join categories c on c.category_id = p.category_id where p.deleted_at is null");
+        if (publicOnly) {
+            sql.append(" and p.status = 'APPROVED' and s.status = 'ACTIVE'");
+        } else if (f.getStatus() != null) {
+            sql.append(" and p.status = ?");
+            params.add(f.getStatus());
+        }
+        String keyword = f.keyword();
+        if (keyword != null) {   // multi-field search: product name, description, category, store
+            sql.append(" and (p.name like ? or p.description like ? or c.name like ? or s.name like ?)");
+            String like = "%" + keyword + "%";
+            params.add(like);
+            params.add(like);
+            params.add(like);
+            params.add(like);
+        }
+        if (f.getCategoryId() != null) {
+            sql.append(" and p.category_id = ?");
+            params.add(f.getCategoryId());
+        }
+        if (f.getStoreId() != null) {
+            sql.append(" and p.store_id = ?");
+            params.add(f.getStoreId());
+        }
+        if (f.getMinPrice() != null || f.getMaxPrice() != null) {   // some live variant inside the price range
+            sql.append(" and exists (select 1 from product_variants v where v.product_id = p.product_id"
+                    + " and v.deleted_at is null");
+            if (f.getMinPrice() != null) {
+                sql.append(" and v.price >= ?");
+                params.add(f.getMinPrice());
+            }
+            if (f.getMaxPrice() != null) {
+                sql.append(" and v.price <= ?");
+                params.add(f.getMaxPrice());
+            }
+            sql.append(")");
+        }
+        if (f.getInStock() != null) {
+            sql.append(f.getInStock() ? " and exists" : " and not exists");
+            sql.append(" (select 1 from product_variants v where v.product_id = p.product_id"
+                    + " and v.deleted_at is null and v.stock > 0)");
+        }
+        if (f.getOption() != null && !f.getOption().isBlank()) {   // e.g. a color or a storage size
+            sql.append(" and exists (select 1 from product_options o join product_option_values ov"
+                    + " on ov.option_id = o.option_id where o.product_id = p.product_id and ov.value = ?)");
+            params.add(f.getOption().trim());
+        }
+    }
+
     // Seller creates a product and gets back the new product_id (auto_increment).
-    // status is written explicitly as APPROVED, so the product shows up in the shop right away
+    // status comes from SellerProductService: PENDING until an admin approves it
     public Long insert(Product p) {
         final String sql = "insert into products(category_id, store_id, name, description, thumbnail_url, status) "
                 + "values (?,?,?,?,?,?)";
@@ -96,17 +182,6 @@ public class ProductDao {
     public int softDelete(Long productId) {
         String sql = "update products set deleted_at = now() where product_id = ? and deleted_at is null";
         return jdbc.update(sql, productId);
-    }
-
-    // Admin review list: products of every store, newest first, optionally only one status. Deleted ones are left out.
-    public List<Product> findAllForAdmin(String status) {
-        if (status == null) {
-            String sql = "select * from products where deleted_at is null order by created_at desc, product_id desc";
-            return jdbc.query(sql, new ProductRowMapper());
-        }
-        String sql = "select * from products where deleted_at is null and status = ? "
-                + "order by created_at desc, product_id desc";
-        return jdbc.query(sql, new ProductRowMapper(), status);
     }
 
     // Change the review status only if it is still "from": when two admins click at the same time,
