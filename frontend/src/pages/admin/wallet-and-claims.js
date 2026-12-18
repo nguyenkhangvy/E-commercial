@@ -66,7 +66,7 @@ async function adminWalletPage(page,data,query){
   const walletUrl=adminWallet+'?wallet='+encodeURIComponent(target.user_id);
   const targetShop=target.code==='SELLER'?data.shops.find(shop=>String(shop.owner_id)===String(target.user_id)):null;
   const targetName=targetShop?.name||target.full_name;
-  const targetField=readOnlyField('target','Ví đích • chỉ đọc',targetName+' • '+target.code);
+  const targetField=readOnlyField('target','Ví đích',targetName+' • '+target.code);
   const amount=field('amount','Số tiền dương','number'), pending=held(target), reason=field('reason','Lý do bắt buộc');
   Object.assign(amount.querySelector('input'),{min:1,step:1,max:1000000000});
   const isDebit=()=>debitMode||direction.querySelector('select').value==='debit';
