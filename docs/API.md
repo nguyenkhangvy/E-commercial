@@ -56,8 +56,10 @@ the totals are in response headers:
 | GET | `/stores`, `/stores/{id}`, `/stores/{id}/products` | anyone | active shops |
 
 `GET /products` filters: `q` (product name, description, category name, store name), `categoryId`, `storeId`,
-`minPrice`, `maxPrice` (some variant inside the range), `inStock` (`true`/`false`), `option` (an option value such
-as `Đen` or `256GB`). Sort fields: `name`, `price` (lowest variant price), `createdAt`.
+`minPrice`, `maxPrice` (some variant inside the range), `inStock` (`true`/`false`), `minRating` (average review
+stars at least this, 1-5), `option` (an option value such as `Đen` or `256GB`). Sort fields: `name`, `price` (lowest
+variant price), `createdAt`, `sold` (units in orders that were not cancelled), `rating` (average stars; products with
+no review come last when sorted `desc`).
 
 ```
 GET /products?q=sony&minPrice=5000000&maxPrice=10000000&inStock=true&sort=price:asc,name:asc&page=1&size=20
@@ -67,6 +69,9 @@ GET /products?q=sony&minPrice=5000000&maxPrice=10000000&inStock=true&sort=price:
 
 | Method | Path | Notes |
 |---|---|---|
+| POST | `/stores/register` | guest opens a shop: `{account: {email, password, fullName, phone}, name, phone, address}` → 201, shop `PENDING` |
+| GET | `/stores/me` | own shop in any status; `reviewReason` says why a SUSPENDED shop was sent back or locked |
+| PUT | `/stores/me` | `{name, phone, address}`; a SUSPENDED shop goes back to the review queue (`PENDING`) |
 | GET | `/stores/me/products` | own products in every status (PENDING, APPROVED, REJECTED, HIDDEN) |
 | POST | `/products` | create product + option groups + variants in one transaction → 201, status `PENDING` |
 | PUT | `/products/{id}` | `{categoryId, name, description, thumbnailUrl}`; a REJECTED product goes back to PENDING |
@@ -114,6 +119,8 @@ file). Files get a random name and are served at `GET /unigear/uploads/images/{n
 | PATCH | `/orders/{id}` | see workflow | `{status, reason}` |
 | GET | `/wallet` | logged in | balance and history (PAYMENT, REFUND, INCOME, ADMIN_ADJUST) |
 
+Every order line has `rating`: the stars the customer gave it, or `null`.
+
 Order workflow: seller `PENDING → CONFIRMED → SHIPPING`; customer `SHIPPING → DELIVERED` (the shop is paid then);
 customer cancels `PENDING` or `CONFIRMED`, seller cancels before shipping. Cancelling refunds the wallet and
 restores stock.
@@ -158,9 +165,9 @@ POST /orders  → 201
 | GET | `/admin/users` | filters `q`, `role`, `status`, `minBalance`, `maxBalance`; sort `id`, `name`, `email`, `balance` |
 | PATCH | `/admin/users/{id}` | `{status: ACTIVE or DISABLED}` (not yourself) |
 | GET | `/admin/users/{id}/wallet` | wallet of any user |
-| POST | `/admin/users/{id}/wallet-transactions` | `{amount}` (negative takes money; balance never below 0) → 201 |
-| GET | `/admin/stores?status=` | shops |
-| PATCH | `/admin/stores/{id}` | `PENDING → ACTIVE`, `ACTIVE ↔ SUSPENDED` |
+| POST | `/admin/users/{id}/wallet-transactions` | `{amount, reason?}` (negative takes money; balance never below 0; the reason is kept in the audit trail) → 201 |
+| GET | `/admin/stores?status=` | shops with `ownerId` and `reviewReason` |
+| PATCH | `/admin/stores/{id}` | `{status, reason?}`: `PENDING → ACTIVE / SUSPENDED`, `ACTIVE ↔ SUSPENDED`; the reason goes to the audit trail, the seller's page and the email |
 | GET | `/admin/products` | the product filters above plus `status` |
 | GET | `/admin/products/{id}` | detail in any status |
 | PATCH | `/admin/products/{id}` | `PENDING → APPROVED / REJECTED`, `APPROVED → HIDDEN`, `HIDDEN → APPROVED`; concurrent change → 409 |

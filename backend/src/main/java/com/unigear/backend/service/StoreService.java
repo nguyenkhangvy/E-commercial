@@ -5,6 +5,7 @@ import com.unigear.backend.dto.request.StoreRegistrationRequest;
 import com.unigear.backend.dto.response.UserResponse;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.unigear.backend.dao.InsightDao;
 import com.unigear.backend.dao.StoreDao;
 import com.unigear.backend.dto.response.StoreResponse;
 import com.unigear.backend.exception.AppException;
@@ -20,9 +21,11 @@ import java.util.List;
 @Service
 public class StoreService {
     private final StoreDao storeDao;
+    private final InsightDao insightDao;
 
-    public StoreService(StoreDao storeDao) {
+    public StoreService(StoreDao storeDao, InsightDao insightDao) {
         this.storeDao = storeDao;
+        this.insightDao = insightDao;
     }
 
     public StoreResponse getById(Long storeId){
@@ -54,12 +57,20 @@ public class StoreService {
         if (store == null) {
             throw new AppException(HttpStatus.NOT_FOUND, "You do not have a store yet");
         }
-        return toResponse(store);
+        return toReviewResponse(store);
     }
 
-    public List<StoreResponse> getByStatus(String status){
-        List<Store> storeList = storeDao.findByStatus(status);
-        return toListResponse(storeList);
+    // For the admin and the shop's own seller: also the owner and why the shop was sent back or locked.
+    // The reason is the detail of the newest STORE_SUSPENDED row of the audit trail, so it is stored only once.
+    // Rows written before reasons existed hold the shop name there, which is not a reason.
+    private StoreResponse toReviewResponse(Store s) {
+        StoreResponse r = toResponse(s);
+        r.setOwnerId(s.getOwnerId());
+        if ("SUSPENDED".equals(s.getStatus())) {
+            String reason = insightDao.findLastDetail("STORE_SUSPENDED", "STORE-" + s.getStoreId());
+            r.setReviewReason(s.getName().equals(reason) ? null : reason);
+        }
+        return r;
     }
 
     public StoreResponse toResponse(Store s){
@@ -83,10 +94,13 @@ public class StoreService {
 
     // Admin: all stores, or only one status (e.g. PENDING = waiting for approval)
     public List<StoreResponse> adminList(String status) {
-        if (status == null || status.isBlank()) {
-            return toListResponse(storeDao.findAll());
+        List<Store> stores = status == null || status.isBlank()
+                ? storeDao.findAll() : storeDao.findByStatus(status.trim().toUpperCase());
+        List<StoreResponse> result = new ArrayList<>();
+        for (Store store : stores) {
+            result.add(toReviewResponse(store));
         }
-        return getByStatus(status.trim().toUpperCase());
+        return result;
     }
 
     // Allowed: PENDING -> ACTIVE (approve), ACTIVE -> SUSPENDED (lock), SUSPENDED -> ACTIVE (unlock)
@@ -119,14 +133,18 @@ public class StoreService {
         return toResponse(storeDao.findByOwnerId(seller.getUserId()));
     }
 
-    // Seller edits the profile of his/her own shop
+    // Seller edits the profile of his/her own shop. A shop the admin sent back or locked (SUSPENDED) goes back to the
+    // review queue (PENDING), like a rejected product; it still cannot sell until the admin approves it.
     public StoreResponse updateMine(Long ownerId, StoreProfileRequest req) {
         Store store = storeDao.findByOwnerId(ownerId);
         if (store == null) {
             throw new AppException(HttpStatus.NOT_FOUND, "You do not have a store yet");
         }
         storeDao.updateProfile(store.getStoreId(), req.getName().trim(), req.getPhone(), req.getAddress().trim());
-        return toResponse(storeDao.findById(store.getStoreId()));
+        if ("SUSPENDED".equals(store.getStatus())) {
+            storeDao.updateStatus(store.getStoreId(), "PENDING");
+        }
+        return toReviewResponse(storeDao.findById(store.getStoreId()));
     }
 
     public boolean hasStore(Long ownerId) {

@@ -5,15 +5,15 @@ function paymentIssue(page,kind,message,productName) {
   const balance=kind==='balance';
   const actions=el('div','store-actions');
   actions.append(link(balance?'Quay lại giỏ':'Cập nhật giỏ','#gio-hang',primary),
-    link(balance?'Xem ví':'Chọn loại sản phẩm khác',balance?'#vi':productName?'#catalog?'+new URLSearchParams({q:productName}):'#catalog'));
+    link(balance?'Xem ví':'Tìm sản phẩm khác',balance?'#vi':productName?'#catalog?'+new URLSearchParams({q:productName}):'#catalog'));
   const notice=el('p','payment-case-notice',message);
   notice.setAttribute('role','status');
   page.replaceChildren(title(balance?'Ví chưa đủ số dư':'Có sản phẩm vừa hết hàng'),
-    el('p','store-catalog-note',balance?'Thanh toán chưa thực hiện.':'Kiểm tra lại số lượng trong giỏ trước khi thanh toán.'),notice);
+    el('p','store-catalog-note',balance?'Đơn hàng chưa được đặt.':'Kiểm tra lại số lượng trong giỏ trước khi thanh toán.'),notice);
   if(balance){
     const help=card();
     help.append(el('h2','','Bạn có thể làm gì?'),
-      el('p','store-catalog-note','Giảm số lượng đã chọn trong giỏ hoặc liên hệ quản trị viên để điều chỉnh số dư ví.'));
+      el('p','store-catalog-note','Giảm số lượng trong giỏ, hoặc liên hệ quản trị viên UniGear để nạp thêm tiền vào ví.'));
     page.append(help);
   }
   page.append(actions);
@@ -47,7 +47,7 @@ function mobileCart(page,lines,selected,subtotal,fees) {
     for(const line of items){
       const item=el('div','mobile-cart-line');
       const details=el('div','mobile-cart-line-details');
-      details.append(el('strong','',line.name),el('p','','Loại: '+line.option),
+      details.append(el('strong','',line.name),el('p','','Phân loại: '+line.option),
         el('p','',currency(line.price)+' × '+line.quantity),
         el('strong','mobile-cart-line-total','Thành tiền: '+currency(lineTotal(line))));
       const quantity=field('quantity','Số lượng','number',line.quantity);
@@ -70,11 +70,11 @@ function mobileCart(page,lines,selected,subtotal,fees) {
     page.append(section);
   }
   const summary=card();
-  summary.append(row(el('span','','Tiền hàng đã chọn'),el('strong','',currency(subtotal))),
+  summary.append(row(el('span','','Tiền hàng'),el('strong','',currency(subtotal))),
     row(el('span','','Phí giao hàng'),el('strong','',currency([...fees.values()].reduce((sum,fee)=>sum+fee,0)))));
   const actions=el('div','store-actions');
   if(selected.length)actions.append(link('Tiếp tục thanh toán','#thanh-toan',primary),
-    button('Xóa dòng đã chọn',()=>confirmCartRemoval(page,selected)));
+    button('Xóa sản phẩm đã chọn',()=>confirmCartRemoval(page,selected)));
   actions.append(link('Tiếp tục mua','#catalog'));
   page.append(summary,actions);
 }
@@ -93,13 +93,13 @@ async function cartPage(page,checkout) {
       ' còn '+unavailable.stock+' sản phẩm, bạn đã chọn '+unavailable.quantity+'.',unavailable.name);
     return;
   }
-  if(!lines.length){page.append(el('p','','Chưa có sản phẩm được chọn.'),link('Khám phá cửa hàng','#san-pham'));return;}
+  if(!lines.length){page.append(el('p','','Giỏ hàng của bạn đang trống.'),link('Khám phá cửa hàng','#san-pham'));return;}
   if(!checkout){
     if(matchMedia('(max-width:480px)').matches){mobileCart(page,lines,selected,subtotal,fees);return;}
-    page.append(el('p','store-catalog-note','Chỉnh số lượng hoặc chọn món muốn thanh toán. Món chưa chọn vẫn ở trong giỏ.'));
+    page.append(el('p','store-catalog-note','Chọn sản phẩm bạn muốn thanh toán.'));
     const frame=el('div','table-scroll'),table=el('table','management-table cart-table');
     const headings=el('thead'),header=el('tr'),body=el('tbody');
-    for(const label of ['Sản phẩm','Shop','Đơn giá × SL','Thành tiền']) header.append(el('th','',label));
+    for(const label of ['Sản phẩm','Shop','Đơn giá và số lượng','Thành tiền']) header.append(el('th','',label));
     headings.append(header);table.append(headings,body);frame.append(table);
     for(const l of lines){
       const entry=el('tr'), item=el('td'), shop=el('td','',l.shopName);
@@ -125,15 +125,14 @@ async function cartPage(page,checkout) {
       body.append(entry);
     }
     const summary=card();
-    summary.append(el('h2','','Tóm tắt giỏ đã chọn'),
+    summary.append(el('h2','','Tóm tắt đơn hàng'),
       row(el('span','','Tiền hàng'),el('strong','',currency(subtotal))),
-      row(el('span','','Số shop'),el('strong','',fees.size+' shop')),
-      row(el('span','','Phí giao theo từng shop'),el('strong','','Tính ở bước tiếp theo')));
+      row(el('span','','Phí giao hàng'),el('strong','','Tính khi thanh toán')));
     const actions=el('div','store-actions');
     if(selected.length){
       const count=selected.reduce((sum,line)=>sum+line.quantity,0);
       actions.append(link('Thanh toán ('+count+' sản phẩm)','#thanh-toan',primary),
-        button('Xóa dòng đã chọn',()=>confirmCartRemoval(page,selected),'design-action buyer-remove'));
+        button('Xóa sản phẩm đã chọn',()=>confirmCartRemoval(page,selected),'design-action buyer-remove'));
     }
     actions.append(link('Tiếp tục mua','#catalog'));
     page.append(frame,summary,actions);
@@ -146,15 +145,15 @@ async function cartPage(page,checkout) {
       ', ví hiện có '+currency(wallet.balance)+'. Còn thiếu '+currency(quote.total-wallet.balance)+'.');
     return;
   }
-  page.append(el('p','store-catalog-note','Một lần thanh toán. Đơn hàng và phí giao được tính theo từng shop.'));
+  page.append(el('p','store-catalog-note','Phí giao hàng được tính riêng cho từng shop.'));
   const shops=quote.groups.map(group=>{
     const summary=card();
     const items=selected.filter(line=>String(line.shop)===String(group.shop));
     summary.append(el('h2','',group.name+(items.length===1?' • '+items[0].quantity+' × '+items[0].name+' / '+items[0].option:'')));
     if(items.length>1)for(const line of items)summary.append(el('p','store-catalog-note',line.quantity+' × '+line.name+' · '+line.option));
     summary.append(row(el('span','','Tiền hàng'),el('strong','',currency(group.subtotal))),
-      row(el('span','','Phí giao của shop'),el('strong','',currency(group.shipping))),
-      row(el('span','','Tổng đơn '+group.name),el('strong','design-price',currency(group.total))));
+      row(el('span','','Phí giao hàng'),el('strong','',currency(group.shipping))),
+      row(el('span','','Tổng cộng'),el('strong','design-price',currency(group.total))));
     return summary;
   });
   const preview=card();
@@ -167,13 +166,13 @@ async function cartPage(page,checkout) {
   const address=field('address','Địa chỉ giao hàng');
   const fields=[name,phone];
   const defaultAddress=addresses.find(a=>a.is_default);
-  if(addresses.length){const select=selectField('saved','Chọn địa chỉ',[['new','Nhập địa chỉ'],...addresses.map(a=>[a.address_id,[a.detail,a.ward,a.district,a.province].join(', ')])]);
+  if(addresses.length){const select=selectField('saved','Chọn địa chỉ',[['new','Nhập địa chỉ khác'],...addresses.map(a=>[a.address_id,[a.detail,a.ward,a.district,a.province].join(', ')])]);
     const input=select.querySelector('select');
     input.onchange=()=>address.querySelector('input').value=input.value==='new'?'':input.selectedOptions[0].text;
     if(defaultAddress){input.value=defaultAddress.address_id;input.onchange();}
     fields.push(select);}
   fields.push(address);
-  const form=submitForm(fields,'Xác nhận thanh toán',async data=>{
+  const form=submitForm(fields,'Đặt hàng',async data=>{
     const key=checkoutKey();
     if(sessionStorage.getItem(key)){redirect('#kiem-tra-thanh-toan');return;}
     const attempt={name:data.name,phone:data.phone,address:data.address,requestId:crypto.randomUUID(),quoteToken:quote.token};
@@ -214,29 +213,20 @@ function finishCheckout(receipt){
   redirect('#dat-hang/'+receipt.orders);
 }
 async function checkoutStatus(page){
-  if(location.hash.includes('?from=scenarios')&&(!account||role()!=='customer'||!sessionStorage.getItem(checkoutKey()))){
-    const state=card(), actions=el('div','store-actions');
-    state.append(el('h2','','Trạng thái'),el('p','','Hiện chưa có lần thanh toán cần xác minh.'));
-    actions.append(link('Mở thanh toán','#thanh-toan',primary),link('Về danh sách đơn','#don-hang'));
-    page.append(title('Đang kiểm tra kết quả thanh toán'),
-      el('p','store-catalog-note','Kết nối bị gián đoạn có thể khiến kết quả chưa được xác nhận.'),
-      el('p','remove-confirmation-note','Khi có giao dịch đang chờ, hệ thống sẽ tra lại kết quả lần thanh toán đó.'),state,actions);
-    return;
-  }
   if(!requireBuyer())return;
   const attempt=JSON.parse(sessionStorage.getItem(checkoutKey())||'null');
-  if(!attempt){redirect(location.hash.includes('?from=scenarios')?'#thanh-toan':'#don-hang');return;}
+  if(!attempt){redirect('#don-hang');return;}
   page.classList.add('checkout-status-page');
   page.append(title('Đang kiểm tra kết quả thanh toán'),
-    el('p','store-catalog-note','Kết quả thanh toán chưa được xác nhận.'));
-  const notice=el('p','remove-confirmation-note','Hãy dùng lại lần thanh toán này để kiểm tra đúng kết quả đã ghi nhận.');
+    el('p','store-catalog-note','Kết nối bị gián đoạn nên UniGear đang kiểm tra lại đơn hàng của bạn.'));
+  const notice=el('p','remove-confirmation-note','Bạn không cần đặt lại đơn. Tiền chỉ bị trừ một lần.');
   const frame=card();
-  const status=el('p','','Đang xác minh giao dịch…');
+  const status=el('p','','Đang kiểm tra…');
   status.setAttribute('role','status');
-  frame.append(el('h2','','Trạng thái'),el('p','store-catalog-note','Mã lần thanh toán '+attempt.requestId),status);
+  frame.append(el('h2','','Trạng thái'),status);
   let checking=false;
   const stillHere=()=>location.hash.split('?')[0]==='#kiem-tra-thanh-toan'&&sessionStorage.getItem(checkoutKey())!==null;
-  const retry=button('Thử lại lần thanh toán này',async()=>{
+  const retry=button('Thanh toán lại',async()=>{
     try {finishCheckout(await api('shop/checkout','POST',attempt));}
     catch(error){
       if(error.status&&error.status!==401&&error.status<500){
@@ -257,16 +247,16 @@ async function checkoutStatus(page){
       const receipt=await api('shop/checkout/'+attempt.requestId);
       if(!stillHere())return;
       if(receipt.orders){finishCheckout(receipt);return;}
-      status.textContent='Chưa có kết quả. Bạn có thể thử lại lần thanh toán này.';
+      status.textContent='Đơn hàng chưa được đặt. Bạn có thể thanh toán lại.';
       retry.hidden=false;
-    } catch {status.textContent='Chưa kết nối được. Vui lòng kiểm tra lại khi có mạng.';}
+    } catch {status.textContent='Chưa kết nối được. Vui lòng kiểm tra mạng rồi thử lại.';}
     finally {
       checking=false;
       checkButton.disabled=false;
       retry.disabled=false;
     }
   };
-  const checkButton=button('Kết nối lại / kiểm tra',check,primary);
+  const checkButton=button('Kiểm tra lại',check,primary);
   const actions=el('div','store-actions');
   actions.append(checkButton,retry,link('Về danh sách đơn','#don-hang'));
   page.append(notice,frame,actions);

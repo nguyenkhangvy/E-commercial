@@ -17,6 +17,7 @@ public class OrderItemRowMapper implements RowMapper<OrderItem> {
         i.setProductName(rs.getString("product_name"));
         i.setVariantName(rs.getString("variant_name"));
         i.setUnitPrice(rs.getBigDecimal("unit_price"));
+        i.setRating(rs.getObject("rating", Integer.class));
         return i;
     }
 }

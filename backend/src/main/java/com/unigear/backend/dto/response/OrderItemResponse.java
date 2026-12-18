@@ -20,4 +20,5 @@ public class OrderItemResponse {
     BigDecimal price;
     Integer quantity;
     BigDecimal lineTotal;
+    Integer rating;       // stars the customer gave this line, null = not rated yet
 }

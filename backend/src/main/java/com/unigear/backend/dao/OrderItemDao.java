@@ -23,7 +23,9 @@ public class OrderItemDao {
     }
 
     public List<OrderItem> findByOrderId(Long orderId){
-        String sql = "select * from order_items where order_id = ?";
+        // rating: the stars the customer gave this line, null when it is not rated yet (one review per line at most)
+        String sql = "select oi.*, r.rating from order_items oi "
+                + "left join reviews r on r.order_item_id = oi.order_item_id where oi.order_id = ?";
         return jdbc.query(sql, new OrderItemRowMapper(), orderId);
     }
 }

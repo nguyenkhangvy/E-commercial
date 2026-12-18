@@ -261,7 +261,7 @@ button,summary,select{cursor:pointer}
   left: 16px;
   z-index: 5;
   padding: 12px;
-  background: white;
+  background: var(--surface);
   transform: translateY(-160%);
 }
 .skip-link:focus{transform:none}
@@ -361,7 +361,7 @@ h2 {
   padding: 9px 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
 }
 #categories {

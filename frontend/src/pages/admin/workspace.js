@@ -6,7 +6,7 @@ const accountCode=id=>'ACC-'+String(id).padStart(4,'0');
 const claimCode=id=>'CP-'+String(id).padStart(4,'0');
 let walletReceipt;
 
-function managementHeading(page,heading,description='UniGear • DEMO_VND') {
+function managementHeading(page,heading,description='') {
   sellerHeading(page,heading,description);
 }
 
@@ -35,7 +35,7 @@ function managementAmounts(heading,values,description){
 function tabletWorkQueue(rows){
   const queue=el('section','tablet-workspace-queue');
   queue.setAttribute('aria-label','Công việc cần xử lý');
-  queue.append(sellerActions(link('Đơn hàng','#quan-ly/don-hang',primary),link('Ví demo','#quan-ly/vi')),
+  queue.append(sellerActions(link('Đơn hàng','#quan-ly/don-hang',primary),link('Ví','#quan-ly/vi')),
     managementTable(rows,[
       ['Công việc',item=>item.name],['Trạng thái',item=>item.status],
       ['Thao tác',item=>link('Xử lý',item.url,'design-action seller-table-action')]
@@ -45,54 +45,48 @@ function tabletWorkQueue(rows){
 
 function adminShopDetail(page,data,query){
   const shop=data.shops.find(item=>String(item.store_id)===query.get('id'));
-  const queue=link('Về hàng đợi shop',adminShops+'?status=pending',primary);
+  const queue=link('Về hồ sơ chờ duyệt',adminShops+'?status=pending',primary);
   if(!shop){page.append(title('Không tìm thấy hồ sơ'),queue);return;}
   const id=shop.store_id, url='#quan-ly/chi-tiet-cua-hang?id='+id, code='SHOP-'+String(id).padStart(4,'0');
-  const accepted=shop.status==='ACTIVE',rejected=shop.status==='SUSPENDED'&&!shop.restriction;
+  const accepted=shop.status==='ACTIVE',rejected=shop.status==='SUSPENDED';
   if(query.get('result')==='approved'&&accepted){
-    sellerResult(page,'Đã duyệt Shop',shop.name+' được phép bán. Kết quả duyệt được đưa vào hàng đợi email.',
-      queue,link('Xem email kết quả','#quan-ly/email?store='+id));
+    sellerResult(page,'Đã duyệt cửa hàng',shop.name+' có thể bắt đầu bán hàng. Chủ shop sẽ nhận được email thông báo.',
+      queue);
     return;
   }
   if(query.get('result')==='rejected'&&rejected){
     managementHeading(page,'Đã từ chối hồ sơ');
-    page.append(el('p','rating-notice','Đã lưu lý do yêu cầu bổ sung. Seller có thể cập nhật và gửi lại hồ sơ.'),
-      sellerActions(queue,link('Xem góc nhìn Seller',url+'&view=seller')));
+    page.append(el('p','rating-notice','Chủ shop sẽ nhận được lý do qua email và có thể gửi lại hồ sơ.'),
+      sellerActions(queue,link('Xem hồ sơ cửa hàng',url)));
     return;
   }
-  const owner=data.accounts.find(a=>String(a.user_id)===String(shop.owner_id));
-  if(query.get('view')==='seller'&&rejected){
-    managementHeading(page,'Hồ sơ cần bổ sung',code+' • REJECTED');
-    const info=card();
-    info.append(el('h2','',shop.name),el('p','',shop.store_address));
-    page.append(el('p','rating-notice','Lý do của Admin: '+(shop.review_reason||'Vui lòng kiểm tra lại thông tin.')),
-      info,sellerActions(link('Về hồ sơ',url+'&result=rejected')));
-    return;
-  }
+  const owner=data.accounts.find(a=>a.user_id===shop.owner_id);
   const pending=shop.status==='PENDING';
-  const frozen=shop.restriction==='freeze';
-  const approval=accepted?'Đã duyệt':rejected?'Từ chối':shopStatus(shop);
-  managementHeading(page,frozen?'Cửa hàng đã tạm khóa':(pending?'Hồ sơ mở shop ':'Chi tiết cửa hàng ')+shop.name,
-    code+' • '+(pending?'Chờ duyệt':frozen?approval+' • Tạm khóa bán mới':accepted&&!shop.restriction?approval+' • Đang hoạt động':approval));
-  page.append(el('p','rating-notice',pending?'Duyệt shop kích hoạt quyền bán của Seller. Kết quả xét duyệt được lưu trong nhật ký.':
-    'Thông tin cửa hàng và trạng thái hoạt động. Các thay đổi của quản trị được lưu trong nhật ký.'));
+  managementHeading(page,(pending?'Hồ sơ mở shop ':'Chi tiết cửa hàng ')+shop.name,code+' • '+shopStatus(shop));
   const fields=[
     readOnlyField('shop','Tên shop',shop.name),readOnlyField('owner','Chủ shop',owner?.full_name),
-    readOnlyField('email','Email',owner?.email),readOnlyField('phone','Điện thoại',shop.phone),
-    readOnlyField('address','Địa chỉ',shop.store_address),readOnlyField('description','Mô tả',shop.description),
-    readOnlyField('status','Kết quả xét duyệt',frozen?approval+' • Tạm khóa bán mới':approval),
-    pending?field('reason','Lý do yêu cầu bổ sung'):readOnlyField('reason','Lý do xét duyệt',shop.review_reason)
+    readOnlyField('email','Email',owner?.email),readOnlyField('phone','Số điện thoại',shop.phone),
+    readOnlyField('address','Địa chỉ',shop.store_address),readOnlyField('status','Trạng thái',shopStatus(shop)),
+    ...(pending?[field('reason','Lý do (nếu từ chối)')]:rejected?[readOnlyField('reason','Lý do đã gửi cho shop',shop.review_reason)]:[])
   ];
   const base='shop/stores/'+id;
+  if(query.get('view')==='lock'&&accepted){
+    page.append(managementForm([fields[0],field('reason','Lý do (gửi cho chủ shop)')],'Tạm khóa',async input=>{
+      await api(base,'POST',{action:'freeze',reason:input.reason.trim()});
+      location.hash=url;
+      tell('Đã tạm khóa cửa hàng.');
+    },[link('Hủy',url)]));
+    return;
+  }
   if(pending){
     fields.at(-1).querySelector('input').maxLength=500;
     const approve=button('Duyệt shop',async()=>{
       await api(base,'POST',{action:'approve'});
       location.hash=url+'&result=approved';
     },primary);
-    const form=managementForm(fields,'Từ chối, yêu cầu bổ sung',async input=>{
+    const form=managementForm(fields,'Từ chối',async input=>{
       const reason=input.reason.trim();
-      if(!reason)throw Error('Nhập nội dung Seller cần bổ sung.');
+      if(!reason)throw Error('Vui lòng nhập lý do từ chối.');
       await api(base,'POST',{action:'reject',reason});
       location.hash=url+'&result=rejected';
     },[queue]);
@@ -105,10 +99,24 @@ function adminShopDetail(page,data,query){
   const info=card(),grid=el('div','registration-grid live-form');
   grid.append(...fields);
   info.append(el('h2','','Thông tin'),grid);
-  const locationFields=el('div','registration-grid live-form');
-  locationFields.append(readOnlyField('province','Tỉnh/thành',shop.province),readOnlyField('category','Ngành hàng',shop.category));
-  page.append(info,locationFields,sellerActions(link('Về danh sách',adminShops),link('Xem đơn cửa hàng',sellerOrders+'?store='+id)));
-  if(accepted&&shop.restriction!=='close')page.append(sellerActions(shopAvailabilityButton(page,shop,frozen?'open':'freeze')));
+  page.append(info,sellerActions(
+    accepted?link('Tạm khóa cửa hàng',url+'&view=lock','design-action seller-danger')
+      :button('Mở lại cửa hàng',async()=>{await api(base,'POST',{action:'open'});await render();tell('Cửa hàng đã hoạt động trở lại.');},primary),
+    link('Xem đơn cửa hàng',sellerOrders+'?store='+id),link('Về danh sách',adminShops)));
+}
+
+// The API stores short codes in the activity log; the page shows them in words
+const auditActions={PRODUCT_APPROVED:'Duyệt sản phẩm',PRODUCT_REJECTED:'Từ chối sản phẩm',PRODUCT_HIDDEN:'Ẩn sản phẩm',
+  CATEGORY_CREATED:'Thêm danh mục',CATEGORY_UPDATED:'Sửa danh mục',CATEGORY_DELETED:'Xóa danh mục',
+  STORE_ACTIVE:'Cho cửa hàng hoạt động',STORE_SUSPENDED:'Từ chối hoặc tạm khóa cửa hàng',
+  USER_ACTIVE:'Mở khóa tài khoản',USER_DISABLED:'Khóa tài khoản',USER_ROLE_ADMIN:'Chuyển thành quản trị viên',
+  USER_ROLE_CUSTOMER:'Chuyển thành người mua',WALLET_ADJUST:'Điều chỉnh ví'};
+const auditTargets={PRODUCT:'Sản phẩm',CATEGORY:'Danh mục',STORE:'Cửa hàng',USER:'Tài khoản'};
+function auditRow(entry){
+  const [kind,number]=String(entry.reference_id||'').split('-');
+  return {...entry,action:auditActions[entry.action]||entry.action,
+    reference_id:auditTargets[kind]?auditTargets[kind]+' #'+number:entry.reference_id,
+    detail:entry.action==='WALLET_ADJUST'?String(entry.detail).replace(/^-?\d+(\.\d+)?/,amount=>currency(Number(amount))):entry.detail};
 }
 
 async function adminWorkspace(page,data,section,query) {
@@ -120,22 +128,15 @@ async function adminWorkspace(page,data,section,query) {
   if(section==='vi'){await adminWalletPage(page,data,query);return;}
   if(section==='khieu-nai'){await adminClaimsPage(page,query);return;}
   if(section==='hoi-thoai'){await claimThread(page,query.get('claim'));return;}
-  if(section==='danh-muc'){await categorySettings(page,query);return;}
+  if(section==='danh-muc'){await categorySettings(page,data,query);return;}
   if(section==='ho-so-ca-nhan'){await adminProfilePage(page);return;}
-  if(section==='email'){
-    const shop=data.shops.find(s=>String(s.store_id)===query.get('store'));
-    await mailPreviews(page,shop);
-    page.append(sellerActions(link('Về hồ sơ',shop?'#quan-ly/chi-tiet-cua-hang?id='+shop.store_id+'&result=approved':adminShops)));
-    return;
-  }
   if(section==='nhat-ky'){
-    managementHeading(page,'Audit log');
-    page.append(el('p','rating-notice','Nhật ký thao tác chỉ đọc.'),
-      managementTable(await api('shop/admin/audit'),[
-        ['Thời điểm / actor',a=>date(a.created_at)+' • '+a.full_name],
-        ['Hành động',a=>a.action],['Đối tượng',a=>a.reference_id]
-      ],[['full_name','Actor'],['action','Hành động']],null,true,
-      {dateKey:'created_at',datePosition:2,placeholder:'Actor, hành động, mã tham chiếu'}));
+    managementHeading(page,'Nhật ký hoạt động');
+    page.append(managementTable((await api('shop/admin/audit')).map(auditRow),[
+        ['Thời gian',a=>date(a.created_at)],['Người thực hiện',a=>a.full_name],
+        ['Hành động',a=>a.action],['Đối tượng',a=>a.reference_id],['Chi tiết',a=>a.detail]
+      ],[['full_name','Người thực hiện'],['action','Hành động']],null,true,
+      {dateKey:'created_at',datePosition:2,placeholder:'Người thực hiện, hành động, đối tượng'}));
     return;
   }
   await adminOverview(page,data,query);
@@ -156,7 +157,7 @@ async function adminOverview(page,data,query){
   const grid=el('div','registration-grid live-form'), status=el('p','rating-notice');
   status.setAttribute('role','status');
   grid.append(...dates);
-  range.append(el('h2','','Thông tin'),grid,status);
+  range.append(el('h2','','Khoảng thời gian'),grid,status);
   function draw(){
     if(from.value&&to.value&&from.value>to.value){
       status.textContent='Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.';
@@ -169,18 +170,18 @@ async function adminOverview(page,data,query){
     for(const order of orders){
       const day=String(order.created_at||'').slice(0,10);
       if((from.value&&day<from.value)||(to.value&&day>to.value))continue;
+      if(order.status==='CANCELLED'){cancelled+=order.total;continue;}      // refunded to the customer
       paid+=order.total;
-      if(order.status==='CANCELLED')cancelled+=order.total;
       const key=new Date(order.created_at).toLocaleDateString('vi-VN');
       totals.set(key,(totals.get(key)||0)+order.total);
     }
     const period=[from.value,to.value].filter(Boolean).map(day=>new Date(day+'T00:00:00').toLocaleDateString('vi-VN')).join(' – ');
-    description.textContent=(period?'Khoảng ngày '+period+' • ':'')+'DEMO_VND • Tiền demo';
+    description.textContent=period||'Toàn bộ thời gian';
     metrics.replaceChildren();
     for(const [label,value,note] of [
-      ['Khách thanh toán',currency(paid),'Giá trị thu từ Customer'],
-      ['Đơn đã hủy',currency(cancelled),'Giá trị các đơn đã hủy'],
-      ['Cửa hàng hoạt động',data.shops.filter(s=>s.status==='ACTIVE').length,'Cửa hàng đang bán'],
+      ['Doanh số',currency(paid),'Không tính đơn đã hủy'],
+      ['Đơn đã hủy',currency(cancelled),'Đã hoàn tiền cho khách'],
+      ['Cửa hàng hoạt động',data.shops.filter(s=>s.status==='ACTIVE').length,'Đang bán trên sàn'],
       ['Chờ duyệt',pending+' cửa hàng','Hồ sơ cần xử lý']
     ]){
       const tile=card();
@@ -199,9 +200,9 @@ async function adminOverview(page,data,query){
   });
   draw();
   const tasks=card();
-  tasks.append(el('h2','','Hàng đợi cần xử lý'),
+  tasks.append(el('h2','','Việc cần xử lý'),
     el('p','',pending+' cửa hàng chờ duyệt • '+products+' sản phẩm chờ duyệt • '+complaints+' khiếu nại cần xử lý'),
-    sellerActions(link('Duyệt shop ('+pending+')',adminShops+'?status=pending',primary),link('Hoàn tiền',adminClaims+'?status=pending')));
+    sellerActions(link('Duyệt shop ('+pending+')',adminShops+'?status=pending',primary),link('Khiếu nại ('+complaints+')',adminClaims+'?status=pending')));
   page.append(metrics,range,tasks,chart);
   const tabletMetrics=el('div','workspace-metrics tablet-workspace-metric');
   metrics.classList.add('desktop-workspace-metric');

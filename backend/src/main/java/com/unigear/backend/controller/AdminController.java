@@ -130,13 +130,15 @@ public class AdminController {
         return ResponseEntity.ok(storeService.adminList(status));
     }
 
+    // Body {"status": "SUSPENDED", "reason": "..."}: the reason goes to the audit trail, the seller's page and the email
     @PatchMapping("/admin/stores/{id}")
     public ResponseEntity<StoreResponse> changeStoreStatus(@PathVariable("id") Long id,
                                                            @Valid @RequestBody StatusRequest req, HttpSession session) {
         Long adminId = AuthHelper.requireRole(session, ADMIN);
         StoreResponse result = storeService.changeStatus(id, req.getStatus());
-        insightService.audit(adminId, "STORE_" + result.getStatus(), "STORE-" + id, result.getName());
-        mailService.storeDecision(id, result.getName(), "ACTIVE".equals(result.getStatus()));
+        String reason = req.getReason() == null || req.getReason().isBlank() ? null : req.getReason().trim();
+        insightService.audit(adminId, "STORE_" + result.getStatus(), "STORE-" + id, reason == null ? result.getName() : reason);
+        mailService.storeDecision(id, result.getName(), "ACTIVE".equals(result.getStatus()), reason);
         return ResponseEntity.ok(result);
     }
 

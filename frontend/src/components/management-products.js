@@ -1,4 +1,5 @@
-function uploadPhoto(path,label,previewUrl='',productPhoto=false,back) {
+// Photo form of the seller: preview first, then POST path with the file; goes back to `back` when it is saved
+function uploadPhoto(path,label,previewUrl,back) {
   const form=el('form','live-form'), file=field('file',label,'file'), input=file.querySelector('input');
   input.accept='image/png,image/jpeg';
   const preview=picture(previewUrl,'thumb'),save=el('button',primary,'Lưu ảnh');
@@ -10,18 +11,13 @@ function uploadPhoto(path,label,previewUrl='',productPhoto=false,back) {
   const failureMessage=el('p','application-revision');
   failureMessage.setAttribute('role','alert');
   failure.append(title('Ảnh chưa được tải lên'),failureMessage,
-    row(button('Chọn ảnh khác',()=>input.click(),primary),button('Quay lại sản phẩm',()=>{
-      if(back)location.hash=back;
-    })));
+    row(button('Chọn ảnh khác',()=>input.click(),primary),link('Quay lại sản phẩm',back)));
   function showFailure(message){
-    status.textContent=message;
-    if(productPhoto){
-      failureMessage.textContent=message+' Thông tin đang nhập vẫn được giữ.';
-      failure.hidden=false;
-      failure.querySelector('h1').tabIndex=-1;
-      window.scrollTo(0,0);
-      failure.querySelector('h1').focus();
-    }
+    status.textContent=failureMessage.textContent=message;
+    failure.hidden=false;
+    failure.querySelector('h1').tabIndex=-1;
+    window.scrollTo(0,0);
+    failure.querySelector('h1').focus();
   }
   let previewBlob='';
   input.onchange=()=>{
@@ -42,9 +38,9 @@ function uploadPhoto(path,label,previewUrl='',productPhoto=false,back) {
   form.append(preview,file,status,save,failure);
   form.onsubmit=async e=>{
     e.preventDefault();if(save.disabled)return;save.disabled=true;
-    try{const result=await fetch('api/shop/'+path,{method:'POST',headers:{'X-UniGear-Action':'upload'},body:new FormData(form)});
-      if(!result.ok)throw Error('Chưa lưu được ảnh. Vui lòng kiểm tra kích thước và định dạng.');
-      tell('Đã lưu ảnh.');if(back)location.hash=back;else await render();
+    try{
+      await api(path,'POST',new FormData(form));
+      tell('Đã lưu ảnh.');location.hash=back;
     }catch(ex){showFailure(ex.message);}finally{save.disabled=false;}
   };return form;
 }
@@ -93,18 +89,16 @@ function productOptionPicker(variants,onSelect,labels){
 }
 function productVisibilityButton(page,product) {
   const seller=role()==='seller';
-  const label=seller?'Xóa mềm sản phẩm':'Ngừng hiển thị';
+  const label=seller?'Xóa sản phẩm':'Ẩn sản phẩm';
   return button(label,()=>confirmRemoval(page,{
-    title:seller?'Xóa mềm sản phẩm '+product.name+'?':'Vô hiệu hóa sản phẩm?',
+    title:seller?'Xóa sản phẩm này?':'Ẩn sản phẩm này?',
     detail:product.name,
-    warning:seller?'Sản phẩm sẽ ngừng hiển thị. Đơn hàng cũ vẫn giữ thông tin sản phẩm đã mua.':null,
-    confirmLabel:seller?'Xác nhận xóa mềm':label,cancelLabel:seller?'Giữ sản phẩm':'Quay lại',
+    warning:seller?'Sản phẩm sẽ ngừng bán và không khôi phục được. Các đơn hàng đã đặt không bị ảnh hưởng.':null,
+    confirmLabel:seller?'Xóa sản phẩm':label,cancelLabel:seller?'Giữ sản phẩm':'Quay lại',
     remove:async()=>{
       await api('shop/management/products/'+product.product_id+'/visibility','PUT',{action:'hide'});
-      if(seller)location.hash='#quan-ly/luu-tru';
-      else if(location.hash==='#quan-ly/san-pham')await render();
-      else location.hash='quan-ly/san-pham';
-      tell(seller?'Đã xóa mềm sản phẩm.':'Đã vô hiệu hóa sản phẩm.');
+      location.hash=sellerProducts;
+      tell(seller?'Đã xóa sản phẩm.':'Đã ẩn sản phẩm.');
     }
   }));
 }

@@ -18,7 +18,7 @@
 <script src="src/components/cart-summary.js" defer></script>
 <script src="src/components/wallet-summary.js" defer></script>
 <script src="src/components/controls.js" defer></script>
-<script src="src/pages/home.js" defer></script>
+
 <script src="src/components/sales-activity.js" defer></script>
 <script src="src/components/management-products.js" defer></script>
 <script src="src/pages/admin/categories.js" defer></script>
@@ -30,7 +30,9 @@
 <script src="src/pages/admin/workspace.js" defer></script>
 <script src="src/pages/admin/accounts.js" defer></script>
 <script src="src/pages/admin/orders.js" defer></script>
-<script src="src/pages/admin/wallet-and-claims.js" defer></script><script src="src/api/client.js" defer></script>
+<script src="src/pages/admin/wallet-and-claims.js" defer></script>
+<script src="src/api/messages.js" defer></script>
+<script src="src/api/client.js" defer></script>
 <script src="src/app/session-and-controls.js" defer></script>
 <script src="src/pages/login.js" defer></script>
 <script src="src/pages/catalog.js" defer></script>
@@ -45,8 +47,8 @@
 <header class="design-header" hidden><a class="design-brand" href="#san-pham">UniGear</a>
 <a class="mobile-store-cart design-action" href="#gio-hang">Giỏ</a>
 <form id="search" role="search"><label class="visually-hidden" for="keyword">Tìm sản phẩm</label><input type="search" id="keyword" placeholder="Tên, loại hoặc cửa hàng..."></form>
-<nav aria-label="Mua sắm"><a href="#san-pham">Khám phá</a><a href="#don-hang">Đơn hàng</a><a href="#muc-da-luu">Mục đã lưu</a><a href="#vi">Ví UniGear</a><a href="#gio-hang">Giỏ hàng</a><a href="#tai-khoan">Hồ sơ</a><a href="#tin-nhan">Tin nhắn với shop</a></nav></header>
+<nav aria-label="Mua sắm"><a href="#san-pham">Khám phá</a><a href="#don-hang">Đơn hàng</a><a href="#muc-da-luu">Mục đã lưu</a><a href="#vi">Ví UniGear</a><a href="#gio-hang">Giỏ hàng</a><a class="account-link" href="#tai-khoan">Hồ sơ</a><a href="#tin-nhan">Tin nhắn với shop</a></nav></header>
 <main id="main-content" tabindex="-1"><div id="screen"></div></main>
-<nav class="mobile-store-nav live-mobile-nav" aria-label="Mua sắm trên điện thoại" hidden><a href="#catalog">Khám phá</a><a href="#don-hang?tab=shipping">Đơn hàng</a><a href="#vi">Ví</a></nav>
-<footer id="policy-footer"><a href="#chinh-sach">Chính sách mua sắm</a></footer>
+<nav class="mobile-store-nav live-mobile-nav" aria-label="Mua sắm trên điện thoại" hidden><a href="#san-pham">Khám phá</a><a href="#don-hang">Đơn hàng</a><a href="#vi">Ví</a><a class="account-link" href="#tai-khoan">Hồ sơ</a></nav>
+<footer id="policy-footer" hidden><a href="#chinh-sach">Chính sách mua sắm</a></footer>
 <p id="notice" role="status" hidden></p></body></html>

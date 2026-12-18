@@ -21,6 +21,7 @@ public class ProductFilter {
     BigDecimal minPrice;  // the product has at least one variant priced inside [minPrice, maxPrice]
     BigDecimal maxPrice;
     Boolean inStock;      // true: some variant has stock; false: every variant is sold out
+    Integer minRating;    // average review stars at least this (1-5)
     String option;        // an option value such as "Đen" or "256GB"
     String status;        // admin list only; the public list is always APPROVED
 
