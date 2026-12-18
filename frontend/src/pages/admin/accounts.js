@@ -20,7 +20,7 @@ function adminAccountPage(page,data,query){
     const fields=[
       readOnlyField('name','Họ tên',user.full_name),readOnlyField('email','Email',user.email),
       readOnlyField('phone','Điện thoại',user.phone),readOnlyField('role','Vai trò',user.code),
-      ...(user.code==='SELLER'?[readOnlyField('shop','Cửa hàng • chỉ đọc',shop?.name||'Chưa có cửa hàng')]:[]),
+      ...(user.code==='SELLER'?[readOnlyField('shop','Cửa hàng',shop?.name||'Chưa có cửa hàng')]:[]),
       readOnlyField('status','Trạng thái',user.status),
       ...(user.code==='SELLER'?[readOnlyField('wallet','Ví','DEMO_VND')]:[])
     ];
