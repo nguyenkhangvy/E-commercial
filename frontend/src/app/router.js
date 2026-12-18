@@ -12,10 +12,6 @@ async function render() {
   const host=byId('screen');host.hidden=entry;document.title='UniGear';
   document.querySelector('.live-mobile-nav').hidden=header.hidden;
   if(entry){
-    if (!location.hash) {
-      redirect(account ? (role() === 'seller' || role() === 'admin' ? '#quan-ly' : '#san-pham') : '#dang-nhap');
-      return;
-    }
     if (screen === 'khong-gian') showStoreGuide(query.get('view') || 'roles');
     host.replaceChildren();
     window.scrollTo(0,0);
