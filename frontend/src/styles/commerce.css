@@ -470,14 +470,9 @@ body:has(.live-registration) #policy-footer { display:none; }
 }
 .workspace-profile-actions {
   display: flex; align-items: center; gap: 16px; margin-inline-start: auto;
-  width: 356px; max-width: 100%;
 }
 .management-workspace .workspace-profile-actions > a {
   min-width: 96px; flex-shrink: 0;
-}
-.seller-role-badge {
-  flex: 1; min-width: 0; padding: 8px; border-radius: 8px;
-  background: #edf7fd; color: #1059bd; font-size: 12px; font-weight: 650;
 }
 .management-workspace h1 { font-size: 30px; margin: 0 0 20px; }
 .seller-subheading { margin: 0 0 20px; }

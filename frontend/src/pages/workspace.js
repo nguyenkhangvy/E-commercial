@@ -28,7 +28,6 @@ async function workspace(page,section,query) {
   const topbar=el('header');
   topbar.append(el('b','',admin?'Quản trị UniGear':shop?shop.name+' / '+(shop.status==='ACTIVE'&&!shop.restriction?'Shop đang hoạt động':shopStatus(shop)):'Cửa hàng'));
   const profileActions=el('div','workspace-profile-actions');
-  if(!admin)profileActions.append(el('span','seller-role-badge','SELLER • Vai trò cố định'));
   profileActions.append(link('Hồ sơ',sellerProfile));
   topbar.append(profileActions);main.append(topbar);
   if(admin&&section!=='cua-hang'&&section!=='chi-tiet-cua-hang'){
