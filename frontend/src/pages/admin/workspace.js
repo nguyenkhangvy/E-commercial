@@ -130,8 +130,7 @@ async function adminWorkspace(page,data,section,query) {
   }
   if(section==='nhat-ky'){
     managementHeading(page,'Audit log');
-    page.append(el('p','rating-notice','Nhật ký thao tác chỉ đọc.'),
-      managementTable(await api('shop/admin/audit'),[
+    page.append(managementTable(await api('shop/admin/audit'),[
         ['Thời điểm / actor',a=>date(a.created_at)+' • '+a.full_name],
         ['Hành động',a=>a.action],['Đối tượng',a=>a.reference_id]
       ],[['full_name','Actor'],['action','Hành động']],null,true,
