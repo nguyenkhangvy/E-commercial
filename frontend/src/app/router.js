@@ -1,7 +1,8 @@
 'use strict';
 
-// The site opens on the one shared login; a logged-in user goes straight to their own space
-const homePage=()=>account?(role()==='customer'?'#san-pham':'#quan-ly'):'#dang-nhap';
+// The site opens on the store, like any shop: visitors browse first and log in when they buy.
+// A logged-in seller or admin goes straight to their own space.
+const homePage=()=>account&&role()!=='customer'?'#quan-ly':'#san-pham';
 
 async function render() {
   const version=++renderVersion;

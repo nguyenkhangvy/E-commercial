@@ -131,7 +131,7 @@ html[data-theme="dark"] :is(.design-picture img, .detail-image, .thumb, .mobile-
   border: 1px solid var(--blue-ink); border-radius: 999px; background: transparent; color: var(--blue-ink); font-weight: 600;
 }
 
-/* Catalog (desktop): categories and filters on the left, a sort bar and the products on the right */
+/* Catalog (desktop): categories and the price filter on the left, a sort bar and the products on the right */
 .catalog-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; margin-top: 20px; }
 .catalog-sidebar { display: grid; gap: 24px; position: sticky; top: 16px; }
 .catalog-category-list { display: grid; gap: 2px; }
@@ -152,10 +152,6 @@ html[data-theme="dark"] :is(.design-picture img, .detail-image, .thumb, .mobile-
 .catalog-price-range input::-webkit-inner-spin-button, .catalog-price-range input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .catalog-price-filter > .design-action { width: 100%; min-height: 36px; justify-content: center; }
 .catalog-filter-error { margin: 0; font-size: 13px; color: var(--danger-ink); }
-.catalog-rating-filter { display: grid; gap: 4px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
-.catalog-rating-filter a { padding: 6px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; }
-.catalog-rating-filter a:hover { background: var(--soft); }
-.catalog-rating-filter a[aria-current] { background: var(--warn); color: var(--warn-ink); font-weight: 600; }
 .catalog-filter-box > .catalog-clear { width: 100%; justify-content: center; }
 .catalog-main > h1 { margin: 0 0 14px; font-size: 28px; }
 .catalog-sortbar {

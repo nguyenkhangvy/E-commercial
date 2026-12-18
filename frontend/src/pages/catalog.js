@@ -4,7 +4,6 @@
 const productSorts=[['popular','Phổ biến'],['new','Mới nhất'],['sold','Bán chạy'],
   ['asc','Giá: Thấp đến cao'],['desc','Giá: Cao đến thấp']];
 const serverSorts={popular:'rating:desc,sold:desc',new:'createdAt:desc',sold:'sold:desc',asc:'price:asc',desc:'price:desc'};
-const ratingChoices=[['5','5 sao'],['4','Từ 4 sao trở lên']];
 
 // "Hiển thị 21–40 / 98 sản phẩm", page size and page numbers. The state is in the address, so Back and reload keep it.
 function productPager(total,current,size,makeRoute) {
@@ -45,7 +44,6 @@ async function catalog(page,query,shopId) {
   if(shopId)ask.set('storeId',shopId);
   if(Number(query.get('min')))ask.set('minPrice',query.get('min'));
   if(Number(query.get('max')))ask.set('maxPrice',query.get('max'));
-  if(['4','5'].includes(query.get('rating')))ask.set('minRating',query.get('rating'));
   const result=await api('products/page?'+ask);
   const stats=new Map(metrics.map(m=>[m.product_id,m]));
   for(const p of result.items)Object.assign(p,stats.get(p.productId));
@@ -120,15 +118,7 @@ async function catalog(page,query,shopId) {
     copy.delete('page');
     location.hash=base+(copy.size?'?'+copy:'');
   };
-  const rating=el('div','catalog-rating-filter');
-  rating.append(el('h3','','Đánh giá'));
-  for(const [value,label] of ratingChoices){
-    const chosen=query.get('rating')===value;
-    const a=link('★ '+label,makeRoute('rating',chosen?'':value),'catalog-rating-link');
-    if(chosen)a.setAttribute('aria-current','true');
-    rating.append(a);
-  }
-  filters.append(price,rating,link('Xóa tất cả',shopId?base:'#catalog','design-action catalog-clear'));
+  filters.append(price,link('Xóa tất cả',shopId?base:'#catalog','design-action catalog-clear'));
   side.append(list,filters);
 
   if(!shopId)main.append(title(heading));
@@ -211,7 +201,7 @@ function productGrid(products,shopNames,mobile) {
   return grid;
 }
 
-// Phones: search box, category menu and a fold-out filter panel (category, price, stars, sort)
+// Phones: search box, category menu and a fold-out filter panel (category, price, sort)
 function mobileCatalog(page,{query,categories,cat,sort,searchText,makeRoute}) {
   const search=el('form','live-mobile-search');
   const searchField=field('q','Tìm sản phẩm','search',searchText);
@@ -230,17 +220,16 @@ function mobileCatalog(page,{query,categories,cat,sort,searchText,makeRoute}) {
   page.append(title('Khám phá'),filterTitle,search,controls);
   const filters=el('details','catalog-filters');
   filters.open=query.get('filters')==='open';
-  const active=['category','min','max','rating'].filter(name=>query.get(name)).length;
+  const active=['category','min','max'].filter(name=>query.get(name)).length;
   filters.append(el('summary','design-action','Bộ lọc'+(active?' ('+active+')':'')));
   const categoryFilter=selectField('category','Danh mục',[['','Tất cả'],...categories.map(c=>[c.categoryId,catalogCategoryLabel(c.categoryName)])]);
   const min=field('min','Giá từ (đ)','number',query.get('min')||''),max=field('max','Giá đến (đ)','number',query.get('max')||'');
   for(const f of [min,max]){const i=f.querySelector('input');i.required=false;i.min=0;i.inputMode='numeric';}
-  const ratingFilter=selectField('rating','Đánh giá',[['','Tất cả'],...ratingChoices]);
   const sortFilter=selectField('sort','Sắp xếp',productSorts);
-  for(const [wrapper,value] of [[categoryFilter,cat],[ratingFilter,query.get('rating')||''],[sortFilter,sort]]){
+  for(const [wrapper,value] of [[categoryFilter,cat],[sortFilter,sort]]){
     const select=wrapper.querySelector('select');select.required=false;select.value=value;
   }
-  const form=submitForm([categoryFilter,min,max,ratingFilter,sortFilter],'Áp dụng bộ lọc',async d=>{
+  const form=submitForm([categoryFilter,min,max,sortFilter],'Áp dụng bộ lọc',async d=>{
     if(d.min&&d.max&&Number(d.min)>Number(d.max))throw Error('Giá đến phải lớn hơn hoặc bằng giá từ.');
     const params=new URLSearchParams(query);
     for(const [key,value] of Object.entries(d)){if(value)params.set(key,value);else params.delete(key);}
