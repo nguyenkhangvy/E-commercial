@@ -82,7 +82,7 @@ async function adminProfilePage(page){
   managementHeading(page,'Hồ sơ Admin');
   page.append(el('p','rating-notice','Admin quản lý hoạt động sàn.'),
     managementForm([field('name','Họ tên','text',user.name),readOnlyField('email','Email',user.email),
-      field('phone','Điện thoại','tel',user.phone||''),readOnlyField('role','Vai trò • chỉ đọc',user.role),current,password],
+      field('phone','Điện thoại','tel',user.phone||''),current,password],
     'Lưu hồ sơ',async values=>{
       if(values.password){
         if(!values.current)throw Error('Nhập mật khẩu hiện tại để đổi mật khẩu.');
