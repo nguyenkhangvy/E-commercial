@@ -306,7 +306,7 @@ async function sellerProfilePage(page,query,shop) {
   const fields=storeProfile?[
     field('name','Tên shop','text',shop.name),field('description','Mô tả','text',shop.description||''),
     field('address','Địa chỉ','text',shop.store_address),field('phone','Điện thoại','tel',shop.phone||''),
-    readOnlyField('approval','Trạng thái duyệt • chỉ đọc',shop.status==='ACTIVE'?'APPROVED':shopStatus(shop)),readOnlyField('owner','Chủ sở hữu • chỉ đọc',a.email),
+    readOnlyField('approval','Trạng thái duyệt',shop.status==='ACTIVE'?'APPROVED':shopStatus(shop)),readOnlyField('owner','Chủ sở hữu',a.email),
     readOnlyField('province','Tỉnh/thành',shop.province),readOnlyField('category','Ngành hàng',shop.category)
   ]:[
     field('name','Họ tên','text',a.name),field('phone','Điện thoại','tel',a.phone||''),
