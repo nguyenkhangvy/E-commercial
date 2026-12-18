@@ -33,29 +33,19 @@ async function adminWalletPage(page,data,query){
     page.append(title('Không tìm thấy ví'),home);
     return;
   }
-  const [lines,claims]=await Promise.all([api('shop/orders'),api('shop/claims')]);
-  const orders=[...groupSellerOrders(lines).values()];
-  const refunds=new Map();
-  for(const claim of claims.filter(c=>c.status==='APPROVED')){
-    const id=String(claim.order_id);
-    refunds.set(id,(refunds.get(id)||0)+Number(claim.refunded||0));
-  }
+  const orders=[...groupSellerOrders(await api('shop/orders')).values()];
+  // Money of the orders the customer has not received yet; it goes to the shop when the customer confirms
   function held(owner){
-    if(owner.code==='CUSTOMER')return 0;
-    const shop=data.shops.find(s=>String(s.owner_id)===String(owner.user_id));
-    if(!shop)return 0;
-    const unique=data.shops.filter(s=>s.name===shop.name).length===1;
-    if(!unique&&orders.some(o=>o.store_id==null&&o.shop===shop.name))return null;
-    return orders.filter(o=>!['CANCELLED','DELIVERED'].includes(o.status)&&
-      (o.store_id!=null?String(o.store_id)===String(shop.store_id):o.shop===shop.name))
-      .reduce((sum,order)=>sum+Math.max(0,order.total-(refunds.get(String(order.order_id))||0)),0);
+    const shop=data.shops.find(s=>s.owner_id===owner.user_id);
+    return orders.filter(o=>shop&&o.store_id===shop.store_id&&!['CANCELLED','DELIVERED'].includes(o.status))
+      .reduce((sum,order)=>sum+order.total,0);
   }
   if(!target){
     managementHeading(page,'Quản lý ví demo','Hai nhóm ví: Người mua • Người bán');
     page.append(el('p','rating-notice','Mọi điều chỉnh số dư đều cần lý do.'),
       managementTable(accounts,[
         ['Chủ ví',a=>a.full_name+' • '+accountCode(a.user_id)],['Nhóm ví',a=>a.code==='SELLER'?'Người bán':'Người mua'],
-        ['Dùng được',a=>currency(a.balance)],['Đang chờ',a=>held(a)==null?'—':currency(held(a))],
+        ['Dùng được',a=>currency(a.balance)],['Đang chờ',a=>currency(held(a))],
         ['Thao tác',a=>link('Xem ví',adminWallet+'?wallet='+a.user_id,'design-action seller-table-action')]
       ],[],null,false),sellerActions(ledger));
     return;
@@ -64,7 +54,7 @@ async function adminWalletPage(page,data,query){
   const direction=debitMode?readOnlyField('direction','Thao tác','DEBIT'):
     selectField('direction','Thao tác',[['credit','CREDIT • Cộng'],['debit','DEBIT • Trừ']]);
   const walletUrl=adminWallet+'?wallet='+encodeURIComponent(target.user_id);
-  const targetShop=target.code==='SELLER'?data.shops.find(shop=>String(shop.owner_id)===String(target.user_id)):null;
+  const targetShop=target.code==='SELLER'?data.shops.find(shop=>shop.owner_id===target.user_id):null;
   const targetName=targetShop?.name||target.full_name;
   const targetField=readOnlyField('target','Ví đích • chỉ đọc',targetName+' • '+target.code);
   const amount=field('amount','Số tiền dương','number'), pending=held(target), reason=field('reason','Lý do bắt buộc');
@@ -107,7 +97,7 @@ async function adminWalletPage(page,data,query){
     preview.replaceChildren(managementAmounts(debitMode?'Xem trước':'Xem trước thay đổi',[
       ['Khả dụng trước',currency(balance)],[debit?'Sẽ trừ':'Điều chỉnh CREDIT',currency(delta)],
       ['Khả dụng sau',balance+delta<0?'—':currency(balance+delta)],
-      ...(!debitMode?[['Đang chờ',pending==null?'—':currency(pending)]]:[])
+      ...(!debitMode?[['Đang chờ',currency(pending)]]:[])
     ]));
     if(balance+delta<0)preview.firstChild.append(el('p','rating-notice','Số tiền trừ vượt quá số dư khả dụng.'));
   }
@@ -121,63 +111,38 @@ async function adminWalletPage(page,data,query){
 }
 
 async function adminClaimsPage(page,query){
-  const claims=await api('shop/claims'),id=query.get('claim');
+  const claims=await api('shop/claims'),id=query.get('claim'),home=link('Về khiếu nại',adminClaims);
+  if(!id){
+    managementHeading(page,'Khiếu nại giao dịch');
+    page.append(managementTable(query.get('status')==='pending'?claims.filter(c=>c.status==='PENDING'):claims,[
+      ['Hồ sơ',c=>claimCode(c.complaint_id)+(c.order_id?' • UG'+c.order_id:'')],
+      ['Khách / shop',c=>[c.customer,c.shop].filter(Boolean).join(' • ')],['Vấn đề',c=>c.reason],['Trạng thái',c=>claimLabels[c.status]],
+      ['Thao tác',c=>link(c.status==='PENDING'?'Xử lý':'Xem',adminClaims+'?claim='+c.complaint_id,'design-action seller-table-action')]
+    ],[],null,false));
+    return;
+  }
   const claim=claims.find(c=>String(c.complaint_id)===id);
-  const url=adminClaims+'?claim='+encodeURIComponent(id||'');
-  const home=link('Về khiếu nại',adminClaims);
-  if(id&&!claim){page.append(title('Không tìm thấy khiếu nại'),home);return;}
-  if(claim&&claim.status!=='PENDING'){
-    const approved=claim.status==='APPROVED';
-    if(query.get('view')==='customer'){
-      managementHeading(page,approved?'Khiếu nại đã được giải quyết':'Yêu cầu hoàn tiền đã bị từ chối',
-        claimCode(id)+' • Đơn UG'+claim.order_id);
-      const result=card();
-      result.append(el('h2','','Kết luận'),el('p','',approved?'Đã hoàn '+currency(claim.refunded||0)+' vào ví Customer.':
-        'Yêu cầu hoàn tiền đã bị từ chối.'));
-      page.append(result,sellerActions(link('Về hồ sơ',url)));
-      return;
-    }
-    managementHeading(page,approved?'Đã duyệt và hoàn tiền':'Đã từ chối yêu cầu hoàn tiền',claimCode(id)+' • Đơn UG'+claim.order_id);
-    page.append(el('p','store-catalog-note',approved?'Đã hoàn '+currency(claim.refunded||0)+' vào ví người mua.':'Số dư ví của hai bên được giữ nguyên.'),sellerActions(home));
+  if(!claim){page.append(title('Không tìm thấy khiếu nại'),home);return;}
+  managementHeading(page,'Khiếu nại '+claimCode(id),[claim.customer,claim.shop,claimLabels[claim.status]].filter(Boolean).join(' • '));
+  const content=card();
+  content.append(el('h2','','Nội dung khách gửi'),el('p','',claim.reason),el('p','','Gửi lúc '+date(claim.created_at)));
+  page.append(content);
+  const links=[
+    ...(claim.store_id?[link('Đọc chat khách và shop','#quan-ly/hoi-thoai?claim='+id)]:[]),
+    ...(claim.order_id?[link('Xem đơn UG'+claim.order_id,sellerOrderUrl(claim.order_id))]:[]),home];
+  if(claim.status!=='PENDING'){
+    const answer=card();
+    answer.append(el('h2','',claimLabels[claim.status]),el('p','',claim.admin_note),el('p','','Xử lý lúc '+date(claim.resolved_at)));
+    page.append(answer,sellerActions(...links));
     return;
   }
-  if(claim&&query.get('view')==='refund'){
-    const subtitle=claimCode(id)+' • Đơn UG'+claim.order_id;
-    managementHeading(page,'Khiếu nại / Xử lý hoàn tiền',subtitle);
-    page.append(el('p','store-catalog-note',claim.reason),
-      el('p','store-catalog-note',claim.requested==null?'Hoàn theo số tiền còn lại của đơn.':'Số tiền hoàn: '+currency(claim.requested)));
-    async function decide(action){
-      try{
-        await api('shop/claims/'+id+'/decision','POST',{action});
-      }catch(error){
-        if(action!=='approve'||!error.message.includes('Số dư ví không đủ'))throw error;
-        const heading=title('Chưa thể thực hiện hoàn tiền');
-        const message=el('p','store-catalog-note','Số dư ví người bán thấp hơn số tiền hoàn. Khiếu nại vẫn đang chờ xử lý.');
-        message.setAttribute('role','alert');
-        page.replaceChildren(...Array.from(page.children).slice(0,1),heading,
-          el('p','store-catalog-note',subtitle),message,
-          sellerActions(home,button('Xem lại yêu cầu',()=>render())));
-        return;
-      }
-      await render();
-    }
-    const approveLabel=claim.requested==null?'Duyệt hoàn tiền':'Duyệt và hoàn '+currency(claim.requested);
-    page.append(sellerActions(button(approveLabel,()=>confirmRemoval(page,{
-      title:'Duyệt yêu cầu hoàn tiền?',detail:claimCode(id),
-      confirmLabel:approveLabel,cancelLabel:'Quay lại',remove:()=>decide('approve')
-    }),primary),button('Từ chối yêu cầu',()=>confirmRemoval(page,{
-      title:'Từ chối yêu cầu hoàn tiền?',detail:claimCode(id),
-      confirmLabel:'Từ chối yêu cầu',cancelLabel:'Quay lại',remove:()=>decide('reject')
-    })),link('Đọc chat theo hồ sơ','#quan-ly/hoi-thoai?claim='+id),home));
-    return;
-  }
-  const entries=claim?[claim]:query.get('status')==='pending'?claims.filter(c=>c.status==='PENDING'):claims;
-  managementHeading(page,'Khiếu nại giao dịch');
-  page.append(managementTable(entries,[
-    ['Hồ sơ',c=>link(claimCode(c.complaint_id)+' • UG'+c.order_id,adminClaims+'?claim='+c.complaint_id)],
-    ['Vấn đề',c=>c.reason],['Yêu cầu hoàn',c=>c.requested==null?'—':currency(c.requested)],
-    ['Trạng thái',c=>c.status]
-  ],[],null,false));
-  if(claim)page.append(sellerActions(link('Đọc chat theo hồ sơ','#quan-ly/hoi-thoai?claim='+id),
-    link('Xem và xử lý hoàn tiền',url+'&view=refund',primary),home));
+  // A complaint is answered once; the customer reads the result and the note
+  page.append(managementForm([
+    selectField('action','Kết quả',[['approve','Chấp nhận khiếu nại'],['reject','Từ chối khiếu nại']]),
+    textField('note','Phản hồi cho khách',1000)
+  ],'Gửi kết quả',async input=>{
+    await api('shop/claims/'+id+'/decision','POST',{action:input.action,note:input.note.trim()});
+    await render();
+    tell('Đã xử lý khiếu nại.');
+  },links));
 }

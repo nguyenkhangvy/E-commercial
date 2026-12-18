@@ -24,8 +24,10 @@ async function http(path, method = 'GET', data, signal) {
   let body = null;
   try { body = text ? JSON.parse(text) : null; } catch { body = null; }
   if (!res.ok) {
-    const error = new Error(body?.details?.join(' · ') || 'Yêu cầu chưa thực hiện được. Vui lòng thử lại.');
+    const details = body?.details || [];
+    const error = new Error([...new Set(details.map(apiMessage))].join(' ') || 'Yêu cầu chưa thực hiện được. Vui lòng thử lại.');
     error.status = res.status;
+    error.details = details;       // the English originals, for code that reacts to one exact error
     throw error;
   }
   return {body, headers: res.headers};
@@ -55,19 +57,21 @@ const img = u => typeof u === 'string' && u.startsWith('/images/') ? CONTEXT + u
 const label = name => (name || '').replaceAll(' - ', ' / ');
 const toAccount = u => ({id: u.userId, user_id: u.userId, email: u.email, name: u.fullName, fullName: u.fullName,
   full_name: u.fullName, phone: u.phone, role: u.roleCode, code: u.roleCode, status: u.status, balance: Number(u.balance)});
-const toStore = s => ({...s, store_id: s.storeId, address: s.storeAddress, store_address: s.storeAddress,
-  logo_url: s.logoUrl, restriction: null});
+const toStore = s => ({...s, store_id: s.storeId, owner_id: s.ownerId, address: s.storeAddress,
+  store_address: s.storeAddress, logo_url: s.logoUrl, review_reason: s.reviewReason});
 const toVariant = v => ({...v, variant_id: v.variantId, name: label(v.name), price: Number(v.price),
   imageUrl: img(v.imageUrl), image_url: img(v.imageUrl), image: img(v.imageUrl), deleted_at: null});
 const toProduct = p => ({...p, product_id: p.productId, store_id: p.storeId, category_id: p.categoryId,
   category_name: p.categoryName, thumbnailUrl: img(p.thumbnailUrl), thumbnail_url: img(p.thumbnailUrl), created_at: p.createdAt,
-  minPrice: p.minPrice == null ? null : Number(p.minPrice), stars: 0, ratings: 0, views: 0,
-  variant_count: p.variants?.length, variants: p.variants?.map(toVariant)});
+  minPrice: p.minPrice == null ? null : Number(p.minPrice), stars: 0, ratings: 0,
+  variants: p.variants?.map(toVariant)});
 const toAddress = a => ({address_id: a.addressId, province: a.province, district: a.district, ward: a.ward,
   detail: a.detail, is_default: !!a.isDefault});
 const toClaim = c => ({complaint_id: c.complaintId, order_id: c.orderId, store_id: c.storeId, shop: c.storeName,
   customer: c.customerName, reason: c.reason, status: c.status, admin_note: c.adminNote, created_at: c.createdAt,
-  resolved_at: c.resolvedAt, requested: 0, refunded: 0});
+  resolved_at: c.resolvedAt});
+const toMessage = m => ({message_id: m.messageId, content: m.content, sent_at: m.sentAt, sender_side: m.senderSide,
+  mine: m.mine, is_read: m.read});
 
 // Store names for cart lines and quote groups (cached for a minute)
 let storeCache = null, storeCacheAt = 0;
@@ -124,7 +128,7 @@ async function checkout(attempt) {
   try {
     orders = await send('orders', 'POST', {recipientName: attempt.name, phone: attempt.phone, address: attempt.address});
   } catch (e) {
-    if (e.status === 400 && /sold out|Only \d+ left/.test(e.message)) e.status = 409;   // the page's stock case
+    if (/sold out|Only \d+ left/.test(e.details?.join())) e.status = 409;   // the page's "sold out" case
     throw e;
   }
   const receipt = {orders: orders.map(o => o.orderId).join(',')};
@@ -137,19 +141,17 @@ function orderLines(orders) {
   const rows = [];
   for (const o of orders) {
     const head = {order_id: o.orderId, code: 'UG' + o.orderId, store_id: o.storeId, shop: o.storeName,
-      status: o.status, stage: o.status, phase: o.status, shipping_fee: Number(o.shippingFee), discount: 0,
+      status: o.status, shipping_fee: Number(o.shippingFee), discount: 0,
       total: Number(o.totalAmount), created_at: o.createdAt, recipient_name: o.recipientName, phone: o.phone,
       address: o.address, cancel_reason: o.cancelReason};
     (o.items || []).forEach((i, n) => rows.push({...head, order_item_id: i.orderItemId,
       product_id: i.productId, variant_id: i.variantId, name: i.productName, variant: label(i.variantName),
-      image: img(i.imageUrl), price: Number(i.price), quantity: i.quantity}));
+      image: img(i.imageUrl), price: Number(i.price), quantity: i.quantity, rating: i.rating}));
   }
   return rows;
 }
-const ORDER_ACTIONS = {cancel: 'CANCELLED', receive: 'DELIVERED', confirm: 'CONFIRMED', handover: 'SHIPPING',
-  ship: 'SHIPPING'};
+const ORDER_ACTIONS = {confirm: 'CONFIRMED', ship: 'SHIPPING', receive: 'DELIVERED', cancel: 'CANCELLED'};
 async function orderAction(id, data) {
-  if (data?.action === 'prepare') return null;          // the backend has no separate "preparing" step
   const status = ORDER_ACTIONS[data?.action];
   if (!status) notAvailable();
   return send('orders/' + id, 'PATCH', {status, reason: data.reason});
@@ -204,12 +206,11 @@ async function createProduct(payload) {
     listing = JSON.parse(await payload.get('listing').text());
     image = await uploadImage(payload.get('file'));
   }
-  const [color, connector] = String(listing.variant || '').split(' / ').map(s => s.trim());
+  const chosen = listing.options;          // {'Phiên bản': '256GB', 'Màu sắc': 'Đen'}; {} = a product with one version
   const created = await send('products', 'POST', {categoryId: Number(listing.categoryId), name: listing.name,
     description: listing.description, thumbnailUrl: image,
-    options: [{name: 'Màu', values: [color]}, {name: 'Đầu kết nối', values: [connector]}],
-    variants: [{price: Number(listing.price), stock: Number(listing.stock), imageUrl: image,
-      options: {'Màu': color, 'Đầu kết nối': connector}}]});
+    options: Object.entries(chosen).map(([name, value]) => ({name, values: [value]})),
+    variants: [{price: Number(listing.price), stock: Number(listing.stock), imageUrl: image, options: chosen}]});
   return {id: created.productId, product_id: created.productId};
 }
 async function updateProduct(id, input) {
@@ -217,20 +218,23 @@ async function updateProduct(id, input) {
   return send('products/' + id, 'PUT', {categoryId: Number(input.categoryId), name: input.name,
     description: input.description, thumbnailUrl: current.thumbnailUrl});
 }
-async function addVariant(id, input) {
-  const current = await get(productPath(id));
-  const values = String(input.name || '').split(' / ').map(s => s.trim());
-  const groups = current.options || [];
-  if (groups.length !== values.length) fail('Sản phẩm này có ' + groups.length + ' nhóm phân loại: '
-    + groups.map(o => o.name).join(', ') + '.');
-  const options = Object.fromEntries(groups.map((o, i) => [o.name, values[i]]));
-  return send('products/' + id + '/variants', 'POST', {price: Number(input.price), stock: Number(input.stock), options});
-}
+const addVariant = (id, input) => send('products/' + id + '/variants', 'POST', {price: Number(input.price),
+  stock: Number(input.stock), options: input.options});
 async function updateVariant(id, variantId, input) {
   const current = await get(productPath(id));
   const v = (current.variants || []).find(x => String(x.variantId) === String(variantId));
   return send('products/' + id + '/variants/' + variantId, 'PUT', {price: Number(input.price),
     stock: Number(input.stock), imageUrl: v?.imageUrl || null});
+}
+// Upload a new photo for one variant. The photo of the first variant is also the one on the product card.
+async function replacePhoto(id, variantId, file) {
+  const imageUrl = await uploadImage(file);
+  const p = await get(productPath(id));
+  const v = p.variants.find(x => String(x.variantId) === variantId) || p.variants[0];
+  await send('products/' + id + '/variants/' + v.variantId, 'PUT', {price: v.price, stock: v.stock, imageUrl});
+  if (v === p.variants[0]) await send('products/' + id, 'PUT', {categoryId: p.categoryId, name: p.name,
+    description: p.description, thumbnailUrl: imageUrl});
+  return null;
 }
 async function productVisibility(id, data) {
   if (currentRole() === 'ADMIN') {
@@ -239,12 +243,11 @@ async function productVisibility(id, data) {
   if (data?.action === 'hide') { await send('products/' + id, 'DELETE'); return null; }
   return notAvailable();
 }
-const STORE_ACTIONS = {reject: 'SUSPENDED', approve: 'ACTIVE', activate: 'ACTIVE', open: 'ACTIVE', reopen: 'ACTIVE', enable: 'ACTIVE',
-  suspend: 'SUSPENDED', close: 'SUSPENDED', disable: 'SUSPENDED', lock: 'SUSPENDED'};
+const STORE_ACTIONS = {approve: 'ACTIVE', open: 'ACTIVE', reject: 'SUSPENDED', freeze: 'SUSPENDED'};
 function storeAction(id, data) {
   const status = STORE_ACTIONS[data?.action];
   if (!status) notAvailable();
-  return send('admin/stores/' + id, 'PATCH', {status}).then(toStore);
+  return send('admin/stores/' + id, 'PATCH', {status, reason: data.reason}).then(toStore);
 }
 
 // ---------- chat and complaints ----------
@@ -253,10 +256,9 @@ async function rooms() {
     customer_id: r.customerId, name: r.partnerName, full_name: r.partnerName, email: '', avatar: r.partnerAvatar,
     last_content: r.lastMessage, last_sent_at: r.lastSentAt, unread: r.unreadCount}));
 }
-async function roomMessages(id) {
-  return (await get('conversations/' + id + '/messages')).map(m => ({message_id: m.messageId, content: m.content,
-    sent_at: m.sentAt, sender_side: m.senderSide, mine: m.mine, is_read: m.read}));
-}
+// afterId: only the messages newer than this one (the open conversation asks every few seconds)
+const roomMessages = (id, afterId) => get('conversations/' + id + '/messages' + (afterId ? '?afterId=' + afterId : ''))
+  .then(list => list.map(toMessage));
 async function claims() {
   const role = currentRole();
   if (role === 'SELLER') return [];
@@ -267,7 +269,7 @@ const savedKey = () => 'unigear-saved:' + (typeof account !== 'undefined' && acc
 const savedIds = () => JSON.parse(localStorage.getItem(savedKey()) || '[]');
 const saveIds = ids => { localStorage.setItem(savedKey(), JSON.stringify(ids)); return null; };
 
-// ---------- routes: [method, pattern, handler(match, data, signal)] ----------
+// ---------- routes: [method, pattern, handler(match, data, signal, query)] ----------
 const ROUTES = [
   ['GET', /^sessions$/, (m, d, s) => get('sessions/current', s)
     .then(u => u ? toAccount(u) : fail('Please log in first', 401))],
@@ -275,9 +277,8 @@ const ROUTES = [
   ['DELETE', /^sessions$/, () => send('sessions', 'DELETE')],
   ['POST', /^users$/, (m, d) => send('users', 'POST', {fullName: d.fullName, password: d.password, email: d.email,
     phone: d.phone}).then(toAccount)],
-  ['GET', /^local\/setup$/, () => false],
   ['GET', /^categories$/, () => get('categories')],
-  ['GET', /^products$/, () => getAll('products').then(list => list.map(toProduct))],
+  ['GET', /^products$/, (m, d, s, query) => getAll('products?' + query, s).then(list => list.map(toProduct))],
   ['GET', /^products\/(\d+)$/, m => get('products/' + m[1]).then(toProduct)],
   ['GET', /^stores$/, () => get('stores').then(list => list.map(toStore))],
   ['GET', /^stores\/(\d+)$/, m => get('stores/' + m[1]).then(toStore)],
@@ -306,36 +307,36 @@ const ROUTES = [
   ['POST', /^shop\/orders\/(\d+)$/, (m, d) => orderAction(m[1], d)],
   ['GET', /^shop\/wallet$/, () => wallet()],
   ['POST', /^shop\/wallet$/, (m, d) => send('admin/users/' + d.accountId + '/wallet-transactions', 'POST',
-    {amount: Number(d.amount)})],
+    {amount: Number(d.amount), reason: d.reason})],
 
   ['POST', /^shop\/stores\/(\d+)\/room$/, (m) => send('conversations', 'POST', {storeId: Number(m[1])})
     .then(r => ({id: r.chatRoomId, chat_room_id: r.chatRoomId}))],
   ['GET', /^shop\/rooms$/, () => rooms()],
-  ['GET', /^shop\/rooms\/(\d+)$/, m => roomMessages(m[1])],
+  ['GET', /^shop\/rooms\/(\d+)$/, (m, d, s, query) => roomMessages(m[1], query.get('after'))],
   ['POST', /^shop\/rooms\/(\d+)$/, (m, d) => send('conversations/' + m[1] + '/messages', 'POST',
-    {content: d.content, clientMessageId: crypto.randomUUID()})],
+    {content: d.content, clientMessageId: crypto.randomUUID()}).then(toMessage)],
 
   ['GET', /^shop\/claims$/, () => claims()],
-  ['GET', /^shop\/claims\/(\d+)\/conversation$/, m => get('admin/complaints/' + m[1] + '/conversation')],
+  ['GET', /^shop\/claims\/(\d+)\/conversation$/, m => get('admin/complaints/' + m[1] + '/conversation')
+    .then(c => c.messages.map(toMessage))],
   ['POST', /^shop\/claims\/(\d+)\/decision$/, (m, d) => send('admin/complaints/' + m[1] + '/resolve', 'POST',
-    {status: d.action === 'approve' ? 'APPROVED' : 'REJECTED', adminNote: d.reason || d.note ||
-      (d.action === 'approve' ? 'Đã chấp nhận khiếu nại' : 'Đã từ chối khiếu nại')}).then(toClaim)],
+    {status: d.action === 'approve' ? 'APPROVED' : 'REJECTED', adminNote: d.note}).then(toClaim)],
   ['POST', /^shop\/claims\/(\d+)$/, (m, d) => send('complaints', 'POST', {reason: d.reason, orderId: Number(m[1])})
     .then(toClaim)],
 
   ['GET', /^shop\/workspace$/, () => workspaceData()],
   ['GET', /^shop\/metrics$/, () => get('products/ratings').then(list => list.map(r => ({product_id: r.product_id,
-    stars: Number(r.stars), ratings: Number(r.ratings), views: 0})))],
+    stars: Number(r.stars), ratings: Number(r.ratings)})))],
   ['POST', /^shop\/products$/, (m, d) => createProduct(d)],
-  ['POST', /^shop\/products\/(\d+)\/view$/, () => null],
   ['GET', /^shop\/products\/(\d+)\/ratings$/, m => get('products/' + m[1] + '/reviews')],
   ['POST', /^shop\/reviews\/(\d+)$/, (m, d) => send('order-items/' + m[1] + '/review', 'POST',
     {stars: Number(d.stars), comment: d.comment})],
   ['POST', /^shop\/products\/(\d+)$/, (m, d) => send('admin/products/' + m[1], 'PATCH',
     {status: d.action === 'approve' ? 'APPROVED' : 'REJECTED'}).then(toProduct)],
-  ['GET', /^shop\/management\/archive$/, () => []],
   ['GET', /^shop\/management\/products\/(\d+)\/ratings$/, m => get('products/' + m[1] + '/reviews')],
   ['PUT', /^shop\/management\/products\/(\d+)\/visibility$/, (m, d) => productVisibility(m[1], d)],
+  ['POST', /^shop\/management\/products\/(\d+)\/photo$/, (m, d, s, query) =>
+    replacePhoto(m[1], query.get('variant'), d.get('file'))],
   ['POST', /^shop\/management\/products\/(\d+)\/variants$/, (m, d) => addVariant(m[1], d)],
   ['PUT', /^shop\/management\/products\/(\d+)\/variants\/(\d+)$/, (m, d) => updateVariant(m[1], m[2], d)],
   ['DELETE', /^shop\/management\/products\/(\d+)\/variants\/(\d+)$/, m =>
@@ -344,15 +345,15 @@ const ROUTES = [
   ['PUT', /^shop\/management\/products\/(\d+)$/, (m, d) => updateProduct(m[1], d)],
 
   ['POST', /^shop\/stores\/(\d+)$/, (m, d) => storeAction(m[1], d)],
-  ['PUT', /^shop\/stores\/(\d+)\/availability$/, (m, d) => storeAction(m[1], d)],
   ['PUT', /^shop\/accounts\/(\d+)\/role$/, (m, d) => send('admin/users/' + m[1] + '/role', 'PATCH',
     {status: d.role}).then(toAccount)],
   ['PUT', /^shop\/accounts\/(\d+)\/status$/, (m, d) => send('admin/users/' + m[1], 'PATCH',
     {status: d.action === 'enable' ? 'ACTIVE' : 'DISABLED'}).then(toAccount)],
   ['GET', /^shop\/admin\/categories$/, () => get('categories').then(list => list.map(c => ({...c,
-    category_id: c.categoryId, name: c.categoryName, status: 'ACTIVE'})))],
+    category_id: c.categoryId, name: c.categoryName})))],
   ['POST', /^shop\/admin\/categories$/, (m, d) => send('categories', 'POST', {name: d.name})],
   ['PUT', /^shop\/admin\/categories\/(\d+)$/, (m, d) => send('categories/' + m[1], 'PUT', {name: d.name})],
+  ['DELETE', /^shop\/admin\/categories\/(\d+)$/, m => send('categories/' + m[1], 'DELETE')],
   ['GET', /^shop\/admin\/ledger$/, () => get('admin/wallet-transactions')],
   ['GET', /^shop\/admin\/audit$/, () => get('admin/audit')],
   ['GET', /^shop\/admin\/mail-templates$/, () => get('admin/mail-templates')],
@@ -383,12 +384,14 @@ async function route(path, method, data, signal) {
   if (method === 'POST' && route === 'sessions') return login(null, data, signal);   // one login for all roles
   for (const [verb, pattern, handler] of ROUTES) {
     const match = verb === method && pattern.exec(route);
-    if (match) return handler(match, data, signal);
+    if (match) return handler(match, data, signal, query);
   }
   return notAvailable();
 };
-return async function api(path, method = 'GET', data, signal) {
+async function api(path, method = 'GET', data, signal) {
   busy(1);
   try { return await route(path, method, data, signal); } finally { busy(-1); }
-};
+}
+api.quiet = path => route(path, 'GET');      // background polling: no loading bar
+return api;
 })();

@@ -21,7 +21,7 @@ function adminAccountPage(page,data,query){
       readOnlyField('name','Họ tên',user.full_name),readOnlyField('email','Email',user.email),
       readOnlyField('phone','Điện thoại',user.phone),readOnlyField('role','Vai trò',user.code),
       ...(user.code==='SELLER'?[readOnlyField('shop','Cửa hàng • chỉ đọc',shop?.name||'Chưa có cửa hàng')]:[]),
-      readOnlyField('status','Trạng thái',user.status),
+      readOnlyField('status','Trạng thái',labels[user.status]),
       ...(user.code==='SELLER'?[readOnlyField('wallet','Ví','DEMO_VND')]:[])
     ];
     managementHeading(page,'Chi tiết tài khoản '+({CUSTOMER:'Customer',SELLER:'Seller',ADMIN:'Admin'})[user.code],
@@ -54,7 +54,7 @@ function adminAccountPage(page,data,query){
     .map(a=>({...a,reference:accountCode(a.user_id)}));
   const showDates=!inactive&&rows.some(a=>a.created_at);
   const list=managementTable(rows,[
-    ['Tài khoản',a=>a.full_name+' • '+a.email],['Vai trò',a=>a.code],['Trạng thái',a=>a.status],
+    ['Tài khoản',a=>a.full_name+' • '+a.email],['Vai trò',a=>a.code],['Trạng thái',a=>labels[a.status]],
     ...(showDates?[['Ngày tạo',a=>a.created_at?new Date(a.created_at).toLocaleDateString('vi-VN'):'—']]:[]),
     ['Thao tác',a=>inactive?button('Khôi phục',async()=>{
       await api('shop/accounts/'+a.user_id+'/status','PUT',{action:'enable'});
@@ -101,44 +101,17 @@ async function adminProductPage(page,data,query){
   if(id&&!model){page.append(title('Không tìm thấy sản phẩm'),back);return;}
   const listUrl=params=>sellerProducts+'?'+new URLSearchParams(params);
   const productUrl=(params={})=>listUrl({product:id,...params});
-  if(query.has('new')||query.get('view')==='edit'){
-    const categories=await api('categories'), path=model?'shop/management/products/'+id:'';
-    const product=model?(await api(path)).product:null;
-    const shops=data.shops.filter(s=>s.status==='ACTIVE');
-    if(!model&&!shops.length){page.append(title('Chưa có cửa hàng hoạt động'),back);return;}
-    managementHeading(page,'Tạo / sửa sản phẩm quản trị');
-    const category=selectField('categoryId','Danh mục',categories.map(c=>[c.categoryId,c.categoryName]));
-    if(product)category.querySelector('select').value=product.category_id;
-    const fields=[product?readOnlyField('store','Shop sở hữu',model.shop):
-      selectField('store','Shop sở hữu',shops.map(s=>[s.store_id,s.name])),
-      field('name','Tên sản phẩm','text',product?.name||''),category];
-    if(product){
-      const description=field('description','Mô tả','text',product.description||'');
-      description.querySelector('input').required=false;
-      fields.push(description,readOnlyField('status','Trạng thái',product.status));
-    }else fields.push(field('variant','Tên phân loại'),field('price','Giá bán (đ)','number'),field('stock','Tồn kho','number','0'));
-    page.append(managementForm(fields,'Lưu sản phẩm',async values=>{
-      const {name,description,categoryId,variant,price,stock,store}=values;
-      if(product)await api(path,'PUT',{name,description,categoryId});
-      else await api('shop/admin/stores/'+store+'/products','POST',{name,variant,price,stock,categoryId});
-      location.hash=product?productUrl():sellerProducts;
-      tell('Đã lưu sản phẩm.');
-    },[product?link('Xem loại sản phẩm',productUrl()):back]));
-    return;
-  }
   if(!model){
     managementHeading(page,'Kiểm duyệt sản phẩm');
-    const products=data.products.map(p=>({...p,visibility:p.status==='APPROVED'?'Đang bán':'Chưa công khai',
-      displayStatus:p.status==='PENDING'?'PENDING_REVIEW':p.status}));
+    const products=data.products.map(p=>({...p,displayStatus:productLabels[p.status]}));
     page.append(managementTable(products,[
       ['Sản phẩm',p=>'PR-'+String(p.product_id).padStart(3,'0')+' • '+p.name],['Shop',p=>p.shop],
       ['Danh mục',p=>p.category_name],['Trạng thái',p=>p.displayStatus],
       ['Thao tác',p=>link('Kiểm tra',listUrl({product:p.product_id}),'design-action seller-table-action')]
-    ],[['category_name','Danh mục'],['shop','Shop'],['displayStatus','Trạng thái duyệt'],['visibility','Hiển thị']],null,true,{
+    ],[['category_name','Danh mục'],['shop','Shop'],['displayStatus','Trạng thái duyệt']],null,true,{
       feedback:true,placeholder:'Tên sản phẩm, mã, shop',sorts:[['old','Mã sản phẩm tăng → Tên tăng'],['new','Mã sản phẩm giảm']],
       sort:(a,b,key)=>(key==='new'?-1:1)*(a.product_id-b.product_id)
     }));
-    if(data.shops.some(s=>s.status==='ACTIVE'))page.append(sellerActions(link('Thêm sản phẩm theo quyền quản trị',listUrl({new:1}),primary)));
     return;
   }
   const path='shop/management/products/'+id;
@@ -179,15 +152,15 @@ async function adminProductPage(page,data,query){
     selectedInfo.append(el('strong','','Đã chọn: '+variantLabel),
       el('p','store-catalog-note','Mã loại: '+(selected.sku||selected.variant_id)+' • Tồn kho: '+selected.stock));
     info.append(selectedInfo);
-    if(!Number(selected.stock))info.append(el('p','rating-notice','Loại đang chọn đã hết hàng. Bạn có thể chọn màu hoặc đầu kết nối khác.'));
+    if(!Number(selected.stock))info.append(el('p','rating-notice','Loại đang chọn đã hết hàng.'));
   }else info.append(el('p','','Chưa có phân loại đang bán.'));
   info.append(el('p','management-view-notice','CHẾ ĐỘ ADMIN • XEM THÔNG TIN'));
   columns.append(image,info);
   const general=card();
   general.append(el('h2','','Thông tin chung'),el('p','','Cửa hàng: '+model.shop+' • Danh mục: '+model.category_name));
   const review=card();
-  review.append(el('h2','','Xét duyệt sản phẩm'),el('p','','Trạng thái: '+(labels[product.status]||product.status)));
-  const actions=sellerActions(link('Sửa thông tin sản phẩm',productUrl({...selector,view:'edit'})),back);
+  review.append(el('h2','','Xét duyệt sản phẩm'),el('p','','Trạng thái: '+productLabels[product.status]));
+  const actions=sellerActions(back);
   if(product.status==='PENDING'){
     actions.prepend(button('Duyệt sản phẩm',async()=>{
       await api('shop/products/'+id,'POST',{action:'approve'});

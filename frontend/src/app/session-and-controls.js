@@ -21,8 +21,11 @@ const card = () => el('section','live-card');
 const title = t => el('h1','',t);
 const primary = 'design-action primary';
 const labels = {PENDING:'Chờ xác nhận',CONFIRMED:'Đã xác nhận',SHIPPING:'Đang giao',DELIVERED:'Đã nhận',
-  PROCESSING:'Đang chuẩn bị hàng',AWAITING_RECEIPT:'Chờ xác nhận nhận hàng',CANCELLED:'Đã hủy',APPROVED:'Đã duyệt',REJECTED:'Đã từ chối',ACTIVE:'Đang hoạt động',SUSPENDED:'Cần bổ sung',
-  PAYMENT:'Thanh toán',INCOME:'Thu nhập',REFUND:'Hoàn tiền',ADMIN_ADJUST:'Điều chỉnh số dư'};
+  CANCELLED:'Đã hủy',APPROVED:'Đã duyệt',REJECTED:'Đã từ chối',ACTIVE:'Đang hoạt động',SUSPENDED:'Cần bổ sung',
+  DISABLED:'Đã khóa',PAYMENT:'Thanh toán',INCOME:'Thu nhập',REFUND:'Hoàn tiền',ADMIN_ADJUST:'Điều chỉnh số dư'};
+// Products and complaints use the same status codes with other words
+const productLabels = {PENDING:'Chờ duyệt',APPROVED:'Đã duyệt',REJECTED:'Bị từ chối',HIDDEN:'Admin đã ẩn'};
+const claimLabels = {PENDING:'Chờ xử lý',APPROVED:'Đã chấp nhận',REJECTED:'Đã từ chối'};
 let account=null, renderVersion=0, noticeTimer, nextAfterLogin=null;
 const role = () => account?.role.toLowerCase();
 function tell(text) {
@@ -41,6 +44,12 @@ function field(name,label,type='text',value='') {
   const wrapper=el('label','',label), input=document.createElement('input');
   input.name=name; input.type=type; input.value=value; input.required=true;
   if(type==='password') { input.autocomplete='current-password'; }
+  if(type==='tel') { input.pattern='0[0-9]{9}'; input.title='Số điện thoại gồm 10 chữ số, bắt đầu bằng 0'; }
+  wrapper.append(input); return wrapper;
+}
+function textField(name,label,maxLength) {
+  const wrapper=el('label','',label), input=el('textarea');
+  input.name=name; input.maxLength=maxLength; input.required=true;
   wrapper.append(input); return wrapper;
 }
 function submitForm(fields,label,handler,pendingLabel=label) {
@@ -70,6 +79,10 @@ function redirect(hash){ location.replace(hash); }
 function redirectToLogin(key = 'customer') {
   nextAfterLogin = {key, hash: location.hash};
   redirect('#dang-nhap/' + key);
+}
+// Opens (or creates) the customer's conversation with a shop
+async function openShopChat(storeId) {
+  if(requireBuyer())location.hash='tin-nhan/'+(await api('shop/stores/'+storeId+'/room','POST',{})).id;
 }
 function requireBuyer() {
   if(!account){redirectToLogin();return false;}

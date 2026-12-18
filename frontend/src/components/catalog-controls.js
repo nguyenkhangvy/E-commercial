@@ -95,6 +95,9 @@ function designCategoryMenu(groups = designMenuGroups, onSelect) {
     }
     rememberCatalogOverlay(menu, 'menu', menu.open ? panel.querySelector('details[open]')?.dataset.menuGroup || 'open' : '');
   };
+  // Safari does not focus a clicked button, it focuses the closest focusable parent. The menu must be that parent:
+  // without this the focus goes to <main>, the next line closes the menu, and the click on a category is lost.
+  menu.tabIndex = -1;
   menu.onfocusout = event => { if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false; };
   menu.onkeydown = event => { if (event.key === 'Escape') { menu.open = false; summary.focus(); } };
   return menu;

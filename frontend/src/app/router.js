@@ -5,10 +5,9 @@ async function render() {
   const [path,search]=hash.split('?'),query=new URLSearchParams(search);
   const productAlias=/^san-pham-(\d+)$/.exec(path);
   const [screen,id]=productAlias?['p',productAlias[1]]:path.split('/');
-  const entry=['bat-dau','khong-gian'].includes(screen), auth=['dang-nhap','dang-ky','thiet-lap'].includes(screen);
-  const isRecovery=['khoi-phuc','dat-lai-mat-khau','tai-khoan-vo-hieu'].includes(screen);
+  const entry=['bat-dau','khong-gian'].includes(screen), auth=['dang-nhap','dang-ky','tai-khoan-vo-hieu'].includes(screen);
   const header=document.querySelector('.design-header');
-  header.hidden=entry||auth||isRecovery||screen==='quan-ly'||screen==='ho-so-mo-shop'||screen==='sua-san-pham'||(screen==='tin-nhan'&&role()==='seller');byId('bat-dau').hidden=screen!=='bat-dau';byId('khong-gian').hidden=screen!=='khong-gian';
+  header.hidden=entry||auth||screen==='quan-ly'||screen==='ho-so-mo-shop'||screen==='sua-san-pham'||(screen==='tin-nhan'&&role()==='seller');byId('bat-dau').hidden=screen!=='bat-dau';byId('khong-gian').hidden=screen!=='khong-gian';
   const host=byId('screen');host.hidden=entry;document.title='UniGear';
   document.querySelector('.live-mobile-nav').hidden=header.hidden;
   if(entry){
@@ -20,8 +19,7 @@ async function render() {
   }
   const page=el('section','live-page');
   try {
-    if(screen==='khoi-phuc'||screen==='dat-lai-mat-khau')recovery(page,screen==='dat-lai-mat-khau',query.get('code'),query.get('role'));
-    else if(screen==='tai-khoan-vo-hieu'){
+    if(screen==='tai-khoan-vo-hieu'){
       page.classList.add('disabled-account-page');
       const loginRole=['seller','admin'].includes(id)?id:'customer';
       page.append(title('Tài khoản đang bị vô hiệu hóa'),
@@ -29,7 +27,7 @@ async function render() {
         el('p','payment-case-notice','Bạn chưa thể sử dụng tài khoản này. Hãy liên hệ quản trị viên để được hỗ trợ.'),
         link('Về đăng nhập','#dang-nhap/'+loginRole,primary));
     }
-    else if(auth)await login(page,id||'customer',screen==='dang-nhap'?'login':screen==='thiet-lap'?'setup':'signup');
+    else if(auth)await login(page,id||'customer',screen==='dang-nhap'?'login':'signup');
     else if(['san-pham','catalog','shop'].includes(screen))await catalog(page,query,screen==='shop'?Number(id):null);
     else if(screen==='p')await product(page,id,query);
     else if(screen==='chinh-sach')shoppingPolicy(page);
@@ -43,15 +41,6 @@ async function render() {
       if(['seller','admin'].includes(requestedRole))redirectToLogin(requestedRole);
       else{nextAfterLogin=null;redirect('#khong-gian');}
       return;
-    }
-    else if(!account&&screen==='ho-so-mo-shop'&&['pending','revision'].includes(query.get('status'))){
-      page.className='live-registration auth-paper';
-      const panel=el('section','registration-panel');
-      panel.append(title(query.get('status')==='pending'?'Hồ sơ đang chờ duyệt':'Hồ sơ cần bổ sung'),
-        el('p','auth-role-notice','Đăng nhập bằng tài khoản Seller để xem hồ sơ và trạng thái xử lý.'),
-        button('Đăng nhập Seller',()=>redirectToLogin('seller'),primary),
-        link('Quay lại','#dang-nhap/seller'));
-      page.append(panel);
     }
     else if(!account){redirectToLogin(screen==='ho-so-mo-shop'?'seller':'customer');return;}
     else if(screen==='gio-hang'||screen==='thanh-toan')await cartPage(page,screen==='thanh-toan');
@@ -86,7 +75,7 @@ async function render() {
     }else if(screen==='order'&&role()==='admin'){redirect(sellerOrders+'?order='+encodeURIComponent(id));return;}
     else if(screen==='order'&&role()==='seller'){redirect(sellerOrderUrl(id));return;}
     else if(screen==='don-hang'&&role()==='seller'){redirect(sellerOrders+(query.size?'?'+query:''));return;}
-    else if(screen==='don-hang'||screen==='order')await ordersPage(page,query.get('tab')||'all',screen==='order'?id:null,query.get('review')||query.get('rate'),query.get('view'),query.get('claim'),null,query.get('stars'));
+    else if(screen==='don-hang'||screen==='order')await ordersPage(page,query.get('tab')||'all',screen==='order'?id:null,query.get('review'),query.get('view'),query.get('claim'),query.get('stars'));
     else if(screen==='muc-da-luu')await savedPage(page);
     else if(screen==='vi')await walletPage(page);
     else if(screen==='quan-ly')await workspace(page,id,query);
@@ -102,7 +91,7 @@ async function render() {
       page.append(title('Đã lưu hồ sơ'),el('p','store-catalog-note','Hồ sơ UniGear'),
         el('p','receipt-notice','Thông tin hồ sơ đã được lưu.'),link('Về hồ sơ','#tai-khoan',primary));
     }
-    else if(screen==='tai-khoan')await accountSettings(page,query.get('view'));
+    else if(screen==='tai-khoan')await accountSettings(page);
     else if(screen==='sua-san-pham')await workspace(page,'sua-san-pham',new URLSearchParams({product:id,variant:query.get('variant')||''}));
     else{redirect('#bat-dau');return;}
   }catch(e){
@@ -117,7 +106,9 @@ async function render() {
     'thanh-toan':'#gio-hang','dat-hang':'#san-pham','kiem-tra-thanh-toan':'#gio-hang',
     order:'#don-hang','dia-chi':'#tai-khoan'
   }[screen]||'#'+screen;
-  for(const a of header.querySelectorAll('nav a')){
+  for(const a of document.querySelectorAll('.design-header nav a, .live-mobile-nav a')){
+    // Guests see "Đăng nhập" where a logged-in user sees "Hồ sơ"
+    if(a.classList.contains('account-link')){a.textContent=account?'Hồ sơ':'Đăng nhập';a.hash=account?'#tai-khoan':'#dang-nhap';}
     if(a.hash===activeNav)a.setAttribute('aria-current','page');
     else a.removeAttribute('aria-current');
   }

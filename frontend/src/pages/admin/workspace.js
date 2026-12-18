@@ -48,7 +48,7 @@ function adminShopDetail(page,data,query){
   const queue=link('Về hàng đợi shop',adminShops+'?status=pending',primary);
   if(!shop){page.append(title('Không tìm thấy hồ sơ'),queue);return;}
   const id=shop.store_id, url='#quan-ly/chi-tiet-cua-hang?id='+id, code='SHOP-'+String(id).padStart(4,'0');
-  const accepted=shop.status==='ACTIVE',rejected=shop.status==='SUSPENDED'&&!shop.restriction;
+  const accepted=shop.status==='ACTIVE',rejected=shop.status==='SUSPENDED';
   if(query.get('result')==='approved'&&accepted){
     sellerResult(page,'Đã duyệt Shop',shop.name+' được phép bán. Kết quả duyệt được đưa vào hàng đợi email.',
       queue,link('Xem email kết quả','#quan-ly/email?store='+id));
@@ -57,33 +57,29 @@ function adminShopDetail(page,data,query){
   if(query.get('result')==='rejected'&&rejected){
     managementHeading(page,'Đã từ chối hồ sơ');
     page.append(el('p','rating-notice','Đã lưu lý do yêu cầu bổ sung. Seller có thể cập nhật và gửi lại hồ sơ.'),
-      sellerActions(queue,link('Xem góc nhìn Seller',url+'&view=seller')));
+      sellerActions(queue,link('Xem hồ sơ cửa hàng',url)));
     return;
   }
-  const owner=data.accounts.find(a=>String(a.user_id)===String(shop.owner_id));
-  if(query.get('view')==='seller'&&rejected){
-    managementHeading(page,'Hồ sơ cần bổ sung',code+' • REJECTED');
-    const info=card();
-    info.append(el('h2','',shop.name),el('p','',shop.store_address));
-    page.append(el('p','rating-notice','Lý do của Admin: '+(shop.review_reason||'Vui lòng kiểm tra lại thông tin.')),
-      info,sellerActions(link('Về hồ sơ',url+'&result=rejected')));
-    return;
-  }
+  const owner=data.accounts.find(a=>a.user_id===shop.owner_id);
   const pending=shop.status==='PENDING';
-  const frozen=shop.restriction==='freeze';
-  const approval=accepted?'Đã duyệt':rejected?'Từ chối':shopStatus(shop);
-  managementHeading(page,frozen?'Cửa hàng đã tạm khóa':(pending?'Hồ sơ mở shop ':'Chi tiết cửa hàng ')+shop.name,
-    code+' • '+(pending?'Chờ duyệt':frozen?approval+' • Tạm khóa bán mới':accepted&&!shop.restriction?approval+' • Đang hoạt động':approval));
+  managementHeading(page,(pending?'Hồ sơ mở shop ':'Chi tiết cửa hàng ')+shop.name,code+' • '+shopStatus(shop));
   page.append(el('p','rating-notice',pending?'Duyệt shop kích hoạt quyền bán của Seller. Kết quả xét duyệt được lưu trong nhật ký.':
     'Thông tin cửa hàng và trạng thái hoạt động. Các thay đổi của quản trị được lưu trong nhật ký.'));
   const fields=[
     readOnlyField('shop','Tên shop',shop.name),readOnlyField('owner','Chủ shop',owner?.full_name),
     readOnlyField('email','Email',owner?.email),readOnlyField('phone','Điện thoại',shop.phone),
-    readOnlyField('address','Địa chỉ',shop.store_address),readOnlyField('description','Mô tả',shop.description),
-    readOnlyField('status','Kết quả xét duyệt',frozen?approval+' • Tạm khóa bán mới':approval),
-    pending?field('reason','Lý do yêu cầu bổ sung'):readOnlyField('reason','Lý do xét duyệt',shop.review_reason)
+    readOnlyField('address','Địa chỉ',shop.store_address),readOnlyField('status','Trạng thái',shopStatus(shop)),
+    ...(pending?[field('reason','Lý do yêu cầu bổ sung')]:rejected?[readOnlyField('reason','Lý do gửi cho shop',shop.review_reason)]:[])
   ];
   const base='shop/stores/'+id;
+  if(query.get('view')==='lock'&&accepted){
+    page.append(managementForm([fields[0],field('reason','Lý do tạm khóa (shop sẽ đọc được)')],'Xác nhận tạm khóa',async input=>{
+      await api(base,'POST',{action:'freeze',reason:input.reason.trim()});
+      location.hash=url;
+      tell('Đã tạm khóa cửa hàng.');
+    },[link('Hủy',url)]));
+    return;
+  }
   if(pending){
     fields.at(-1).querySelector('input').maxLength=500;
     const approve=button('Duyệt shop',async()=>{
@@ -105,10 +101,10 @@ function adminShopDetail(page,data,query){
   const info=card(),grid=el('div','registration-grid live-form');
   grid.append(...fields);
   info.append(el('h2','','Thông tin'),grid);
-  const locationFields=el('div','registration-grid live-form');
-  locationFields.append(readOnlyField('province','Tỉnh/thành',shop.province),readOnlyField('category','Ngành hàng',shop.category));
-  page.append(info,locationFields,sellerActions(link('Về danh sách',adminShops),link('Xem đơn cửa hàng',sellerOrders+'?store='+id)));
-  if(accepted&&shop.restriction!=='close')page.append(sellerActions(shopAvailabilityButton(page,shop,frozen?'open':'freeze')));
+  page.append(info,sellerActions(
+    accepted?link('Tạm khóa cửa hàng',url+'&view=lock','design-action seller-danger')
+      :button('Mở lại cửa hàng',async()=>{await api(base,'POST',{action:'open'});await render();tell('Cửa hàng đã hoạt động trở lại.');},primary),
+    link('Xem đơn cửa hàng',sellerOrders+'?store='+id),link('Về danh sách',adminShops)));
 }
 
 async function adminWorkspace(page,data,section,query) {
@@ -120,7 +116,7 @@ async function adminWorkspace(page,data,section,query) {
   if(section==='vi'){await adminWalletPage(page,data,query);return;}
   if(section==='khieu-nai'){await adminClaimsPage(page,query);return;}
   if(section==='hoi-thoai'){await claimThread(page,query.get('claim'));return;}
-  if(section==='danh-muc'){await categorySettings(page,query);return;}
+  if(section==='danh-muc'){await categorySettings(page,data,query);return;}
   if(section==='ho-so-ca-nhan'){await adminProfilePage(page);return;}
   if(section==='email'){
     const shop=data.shops.find(s=>String(s.store_id)===query.get('store'));
@@ -133,7 +129,7 @@ async function adminWorkspace(page,data,section,query) {
     page.append(el('p','rating-notice','Nhật ký thao tác chỉ đọc.'),
       managementTable(await api('shop/admin/audit'),[
         ['Thời điểm / actor',a=>date(a.created_at)+' • '+a.full_name],
-        ['Hành động',a=>a.action],['Đối tượng',a=>a.reference_id]
+        ['Hành động',a=>a.action],['Đối tượng',a=>a.reference_id],['Chi tiết',a=>a.detail]
       ],[['full_name','Actor'],['action','Hành động']],null,true,
       {dateKey:'created_at',datePosition:2,placeholder:'Actor, hành động, mã tham chiếu'}));
     return;
@@ -169,8 +165,8 @@ async function adminOverview(page,data,query){
     for(const order of orders){
       const day=String(order.created_at||'').slice(0,10);
       if((from.value&&day<from.value)||(to.value&&day>to.value))continue;
+      if(order.status==='CANCELLED'){cancelled+=order.total;continue;}      // refunded to the customer
       paid+=order.total;
-      if(order.status==='CANCELLED')cancelled+=order.total;
       const key=new Date(order.created_at).toLocaleDateString('vi-VN');
       totals.set(key,(totals.get(key)||0)+order.total);
     }
@@ -201,7 +197,7 @@ async function adminOverview(page,data,query){
   const tasks=card();
   tasks.append(el('h2','','Hàng đợi cần xử lý'),
     el('p','',pending+' cửa hàng chờ duyệt • '+products+' sản phẩm chờ duyệt • '+complaints+' khiếu nại cần xử lý'),
-    sellerActions(link('Duyệt shop ('+pending+')',adminShops+'?status=pending',primary),link('Hoàn tiền',adminClaims+'?status=pending')));
+    sellerActions(link('Duyệt shop ('+pending+')',adminShops+'?status=pending',primary),link('Khiếu nại ('+complaints+')',adminClaims+'?status=pending')));
   page.append(metrics,range,tasks,chart);
   const tabletMetrics=el('div','workspace-metrics tablet-workspace-metric');
   metrics.classList.add('desktop-workspace-metric');

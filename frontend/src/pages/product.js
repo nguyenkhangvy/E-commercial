@@ -4,7 +4,6 @@ async function product(page,id,query) {
   const requestedVariant=query.get('variant'),from=query.get('from')||'';
   const returnTo=/^#(?:catalog|san-pham|shop\/\d+)(?:\?|$)/.test(from)?from:'#catalog';
   const p=await api('products/'+id);
-  api('shop/products/'+id+'/view','POST',{}).catch(()=>{});
   page.classList.add('buyer-product');
   const shop=await api('stores/'+p.storeId), photo=picture(p.thumbnailUrl,'detail-image',p.name),
     panel=card(), columns=el('div','live-columns'), amount=el('strong','design-price'), stock=el('p','product-media-stock');
@@ -21,7 +20,7 @@ async function product(page,id,query) {
   if(picker)variant.hidden=true;
   const selection=el('strong'), variantSummary=el('div','product-selection');
   variantSummary.append(selection,stockDetail);
-  const stockNotice=el('p','rating-notice','Loại đang chọn đã hết hàng. Bạn có thể chọn màu hoặc đầu kết nối khác.');
+  const stockNotice=el('p','rating-notice','Loại đang chọn đã hết hàng. Bạn có thể chọn phân loại khác.');
   const form=submitForm([el('small','store-catalog-note','Giá bán'),amount,variant,...(picker?[picker.element]:[]),variantSummary,stockNotice,quantity],'Thêm vào giỏ',async d=>{
     if(!requireBuyer())return;
     await api('shop/cart/'+d.variant,'PUT',{quantity:Number(d.quantity),selected:true,add:true});
@@ -63,13 +62,12 @@ async function product(page,id,query) {
       saved=!saved;
       save.textContent=label();
     });
+    save.classList.add('product-save');
     panel.append(save);
   }
   if(!account||role()==='customer'){
     const actions=el('div','store-actions');
-    actions.append(form.querySelector('button[type=submit]'),button('Chat với shop',async()=>{
-      if(requireBuyer()) location.hash='tin-nhan/'+(await api('shop/stores/'+shop.storeId+'/room','POST',{})).id;
-    }));
+    actions.append(form.querySelector('button[type=submit]'),button('Chat với shop',()=>openShopChat(shop.storeId)));
     form.append(actions);
   }
   const media=card();
