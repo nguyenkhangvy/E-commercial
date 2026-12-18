@@ -108,3 +108,18 @@ body:has(.inbox-page) .theme-toggle { right: auto; left: 16px; bottom: 80px; }
 }
 /* product photos have a white background: round it off on a dark card */
 html[data-theme="dark"] :is(.design-picture img, .detail-image, .thumb, .mobile-cart-product img) { border-radius: 8px; }
+
+/* Safari on the Mac draws its own select box: short, and it ignores height and padding, so a select sat lower than the
+   text fields next to it. Draw the box ourselves (same arrow as the seller/admin tables) so it looks the same everywhere. */
+.live-page select {
+  -webkit-appearance: none; appearance: none; box-sizing: border-box; min-height: 40px;
+  padding: 8px 34px 8px 12px; color: var(--ink); background-color: var(--surface);
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 17px center, right 12px center; background-size: 5px 5px; background-repeat: no-repeat;
+}
+/* Price filters: no up/down arrows (Safari shows large ones and makes the field taller); every filter is 40px high */
+.catalog-filters input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+.catalog-filters input[type=number]::-webkit-inner-spin-button,
+.catalog-filters input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.catalog-filters > form :is(select, input) { box-sizing: border-box; height: 40px; }
