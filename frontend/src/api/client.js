@@ -279,6 +279,10 @@ const ROUTES = [
     phone: d.phone}).then(toAccount)],
   ['GET', /^categories$/, () => get('categories')],
   ['GET', /^products$/, (m, d, s, query) => getAll('products?' + query, s).then(list => list.map(toProduct))],
+  // One page only (the catalog): the server filters, sorts and pages, so the browser never loads every product
+  ['GET', /^products\/page$/, (m, d, s, query) => http('products?' + query, 'GET', undefined, s).then(r => ({
+    items: (r.body || []).map(toProduct), total: Number(r.headers.get('X-Total-Count') || 0),
+    pages: Number(r.headers.get('X-Total-Pages') || 1)}))],
   ['GET', /^products\/(\d+)$/, m => get('products/' + m[1]).then(toProduct)],
   ['GET', /^stores$/, () => get('stores').then(list => list.map(toStore))],
   ['GET', /^stores\/(\d+)$/, m => get('stores/' + m[1]).then(toStore)],

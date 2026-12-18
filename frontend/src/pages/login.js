@@ -55,12 +55,14 @@ async function login(page,key,mode) {
     panel.className='registration-panel';
     groupRegistrationFields(form,fields);
     form.append(link('Đã có tài khoản? Đăng nhập','#dang-nhap'));
+    // One "create account" door on the login page; the shop sign-up is offered from here
+    form.append(seller?link('Chỉ muốn mua hàng? Tạo tài khoản mua hàng','#dang-ky/customer'):
+      link('Bạn muốn bán hàng trên UniGear? Đăng ký mở shop','#dang-ky/seller'));
     panel.append(form);
     page.append(panel);
     return;
   }
-  panel.append(form,el('p','auth-account-prompt','Chưa có tài khoản?'),
-    link('Tạo tài khoản mua hàng','#dang-ky/customer'),link('Đăng ký mở shop','#dang-ky/seller'),
-    link('Xem sản phẩm','#san-pham'));
+  // Like the big sites: one outlined "create account" button under a divider
+  panel.append(form,el('hr','auth-divider'),link('Tạo tài khoản mới','#dang-ky/customer','design-action auth-create'));
   page.append(intro,panel);
 }

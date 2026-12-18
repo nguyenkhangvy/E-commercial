@@ -67,14 +67,25 @@ public class ProductDao {
     public static final Map<String, String> SORT_COLUMNS = Map.of(
             "name", "p.name",
             "price", "min_price",
-            "createdAt", "p.created_at");
+            "createdAt", "p.created_at",
+            "sold", "sold",        // best sellers ("Bán chạy")
+            "rating", "stars");    // best rated first ("Phổ biến"); products without reviews come last
 
     private static final String MIN_PRICE = "(select min(v.price) from product_variants v "
             + "where v.product_id = p.product_id and v.deleted_at is null)";
 
+    // Units bought in orders that were not cancelled, and the average review stars, of one product
+    private static final String SOLD = "(select coalesce(sum(oi.quantity), 0) from order_items oi "
+            + "join product_variants v on v.variant_id = oi.variant_id join orders o on o.order_id = oi.order_id "
+            + "where v.product_id = p.product_id and o.status <> 'CANCELLED')";
+    private static final String STARS = "(select avg(r.rating) from reviews r "
+            + "join order_items oi on oi.order_item_id = r.order_item_id "
+            + "join product_variants v on v.variant_id = oi.variant_id where v.product_id = p.product_id)";
+
     // One page of the product list: public (APPROVED products of ACTIVE stores) or admin (any status)
     public List<Product> searchPage(ProductFilter f, boolean publicOnly, PageQuery page) {
-        StringBuilder sql = new StringBuilder("select p.*, " + MIN_PRICE + " as min_price ");
+        StringBuilder sql = new StringBuilder("select p.*, " + MIN_PRICE + " as min_price, "
+                + SOLD + " as sold, " + STARS + " as stars ");
         List<Object> params = new ArrayList<>();
         appendSearchFromWhere(sql, params, f, publicOnly);
         sql.append(page.orderBy(SORT_COLUMNS, "p.created_at desc, p.product_id desc", "p.product_id desc"));
@@ -138,6 +149,10 @@ public class ProductDao {
             sql.append(f.getInStock() ? " and exists" : " and not exists");
             sql.append(" (select 1 from product_variants v where v.product_id = p.product_id"
                     + " and v.deleted_at is null and v.stock > 0)");
+        }
+        if (f.getMinRating() != null) {   // e.g. 4 = "4 sao trở lên"
+            sql.append(" and " + STARS + " >= ?");
+            params.add(f.getMinRating());
         }
         if (f.getOption() != null && !f.getOption().isBlank()) {   // e.g. a color or a storage size
             sql.append(" and exists (select 1 from product_options o join product_option_values ov"

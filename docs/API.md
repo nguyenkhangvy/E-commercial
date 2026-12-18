@@ -56,8 +56,10 @@ the totals are in response headers:
 | GET | `/stores`, `/stores/{id}`, `/stores/{id}/products` | anyone | active shops |
 
 `GET /products` filters: `q` (product name, description, category name, store name), `categoryId`, `storeId`,
-`minPrice`, `maxPrice` (some variant inside the range), `inStock` (`true`/`false`), `option` (an option value such
-as `Đen` or `256GB`). Sort fields: `name`, `price` (lowest variant price), `createdAt`.
+`minPrice`, `maxPrice` (some variant inside the range), `inStock` (`true`/`false`), `minRating` (average review
+stars at least this, 1-5), `option` (an option value such as `Đen` or `256GB`). Sort fields: `name`, `price` (lowest
+variant price), `createdAt`, `sold` (units in orders that were not cancelled), `rating` (average stars; products with
+no review come last when sorted `desc`).
 
 ```
 GET /products?q=sony&minPrice=5000000&maxPrice=10000000&inStock=true&sort=price:asc,name:asc&page=1&size=20

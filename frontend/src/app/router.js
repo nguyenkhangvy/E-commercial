@@ -87,7 +87,7 @@ async function render() {
     page.replaceChildren(title('Chưa thể mở trang'),el('p','',e.message),button('Thử lại',render),link('Về cửa hàng','#san-pham'));
   }
   if(version!==renderVersion)return;
-  host.replaceChildren(page);byId('policy-footer').hidden=false;document.title=(page.querySelector(screen==='dang-nhap'?'.auth-fields h2':'h1,h2')?.textContent||'Cửa hàng')+' | UniGear';
+  host.replaceChildren(page);byId('policy-footer').hidden=false;document.title=((screen==='dang-nhap'?page.querySelector('.auth-fields h2'):page.querySelector('h1')||page.querySelector('h2'))?.textContent||'Cửa hàng')+' | UniGear';
   const activeNav={
     catalog:'#san-pham',p:'#san-pham',shop:'#san-pham','chinh-sach':'#san-pham',
     'thanh-toan':'#gio-hang','dat-hang':'#san-pham','kiem-tra-thanh-toan':'#gio-hang',

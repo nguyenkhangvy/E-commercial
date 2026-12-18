@@ -20,7 +20,7 @@
         }
 
         // GET /api/v1/products?q=sony&categoryId=1&storeId=2&minPrice=1000000&maxPrice=9000000&inStock=true
-        //     &option=Đen&sort=price:asc,name:asc&page=2&size=20
+        //     &minRating=4&option=Đen&sort=price:asc,name:asc&page=2&size=20  (sort fields: name, price, createdAt, sold, rating)
         // Filters bind into ProductFilter; the body is the page of products, the totals are in X-* headers.
         @GetMapping
         public ResponseEntity<List<ProductResponse>> search(
