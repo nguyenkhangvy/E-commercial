@@ -136,6 +136,7 @@ python docs/planning/api-test-complaints.py      # 25 checks: complaints and aud
 python docs/planning/api-test-orders.py          # 21 checks: checkout, wallet, status workflow
 python docs/planning/api-test-review-fixes.py    # 25 checks: lock order, sold-out message, product review
 python docs/planning/api-test-search.py          # 54 checks: search, filters, sorting, paging
+python docs/planning/api-test-shop-review.py     # 21 checks: shop review with a reason, wallet reasons, rated order lines
 python docs/planning/api-test-upload.py          # 23 checks: image upload, validation, ownership (needs Pillow)
 # start the backend with ORDERS_AUTO_CANCEL_CHECK_EVERY_MS=2000 ORDERS_AUTO_CANCEL_INITIAL_DELAY_MS=2000 first:
 python docs/planning/api-test-auto-cancel.py     # 10 checks: automated cancel + refund, cookie flags
@@ -146,7 +147,8 @@ python docs/planning/api-test-auto-cancel.py     # 10 checks: automated cancel +
 - The frontend is being finished; the backend API is complete for the features above.
 - Payment uses the in-app demo wallet only (no real payment gateway).
 - CSRF protection relies on the session cookie settings; there is no CSRF token yet.
-- Wallet history is not paged; admin wallet adjustments do not store a reason.
+- Wallet history is not paged; the reason of an admin wallet adjustment is kept in the audit trail, not in the wallet line.
+- There is no "forgot password" flow; a logged-in user changes the password on the profile page.
 - Returns after delivery are not supported (team scope: no refund flow after delivery).
 - The AI advisor depends on the free Gemini tier and can answer slowly when the service is busy.
 

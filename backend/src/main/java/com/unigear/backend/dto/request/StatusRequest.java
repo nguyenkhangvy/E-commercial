@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Size;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
-/** Body of PATCH requests that change a status, e.g. {"status":"ACTIVE"}. reason is only used when cancelling. */
+/** Body of PATCH requests that change a status, e.g. {"status":"ACTIVE"}. reason: cancelling an order, sending a shop back. */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -15,7 +15,7 @@ public class StatusRequest {
     @NotBlank(message = "Status is required")
     String status;
 
-    // Optional, used when cancelling
+    // Optional
     @Size(max = 500, message = "Reason must be at most 500 characters")
     String reason;
 }

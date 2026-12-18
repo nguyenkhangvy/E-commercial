@@ -64,6 +64,13 @@ public class InsightDao {
                 + "order by a.created_at desc, a.log_id desc limit 500");
     }
 
+    // Detail of the newest row of one action on one object, e.g. why STORE-5 was suspended; null if there is none
+    public String findLastDetail(String action, String referenceId) {
+        List<String> rows = jdbc.queryForList("select detail from audit_logs where action = ? and reference_id = ? "
+                + "order by log_id desc limit 1", String.class, action, referenceId);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
     public String findEmail(Long userId) {
         List<String> rows = jdbc.queryForList("select email from users where user_id = ?", String.class, userId);
         return rows.isEmpty() ? null : rows.get(0);

@@ -15,4 +15,7 @@ public class StoreResponse {
     String storeAddress;
     String logoUrl;
     String status;
+    // Only for the admin and the shop's own seller; null in the public list
+    Long ownerId;
+    String reviewReason;    // why the admin sent the shop back or locked it (SUSPENDED shops)
 }

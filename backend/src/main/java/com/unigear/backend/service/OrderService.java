@@ -393,6 +393,7 @@ public class OrderService {
         r.setPrice(item.getUnitPrice());
         r.setQuantity(item.getQuantity());
         r.setLineTotal(item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())));
+        r.setRating(item.getRating());
         return r;
     }
 }

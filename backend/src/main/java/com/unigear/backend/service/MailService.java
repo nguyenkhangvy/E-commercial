@@ -38,11 +38,13 @@ public class MailService {
     }
 
     public void orderPlaced(Long customerId, Long orderId) {
-        send(dao.findEmail(customerId), "ORDER_PLACED", String.valueOf(orderId));
+        send(dao.findEmail(customerId), "ORDER_PLACED", String.valueOf(orderId), "");
     }
 
-    public void storeDecision(Long storeId, String storeName, boolean approved) {
-        send(dao.findStoreOwnerEmail(storeId), approved ? "STORE_APPROVED" : "STORE_REJECTED", storeName);
+    // reason: what the seller has to fix (null = none), added under the template text
+    public void storeDecision(Long storeId, String storeName, boolean approved, String reason) {
+        send(dao.findStoreOwnerEmail(storeId), approved ? "STORE_APPROVED" : "STORE_REJECTED", storeName,
+                approved || reason == null ? "" : "\nLý do: " + reason);
     }
 
     // Previews for the admin screen
@@ -53,9 +55,9 @@ public class MailService {
                 .toList();
     }
 
-    private void send(String to, String code, String value) {
+    private void send(String to, String code, String value, String extra) {
         String[] t = TEMPLATES.get(code);
-        String subject = t[0].formatted(value), body = t[1].formatted(value);
+        String subject = t[0].formatted(value), body = t[1].formatted(value) + extra;
         JavaMailSender mail = sender.getIfAvailable();
         if (to == null || from.isBlank() || mail == null) {
             log.info("Email not configured, would send to {}: {}", to, subject);

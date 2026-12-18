@@ -44,7 +44,8 @@ public class WalletController {
                                                  HttpSession session) {
         Long adminId = AuthHelper.requireRole(session, ADMIN);
         WalletResponse result = walletService.adminAdjust(id, req.getAmount());
-        insightService.audit(adminId, "WALLET_ADJUST", "USER-" + id, req.getAmount().toPlainString());
+        String reason = req.getReason() == null || req.getReason().isBlank() ? "" : " • " + req.getReason().trim();
+        insightService.audit(adminId, "WALLET_ADJUST", "USER-" + id, req.getAmount().toPlainString() + reason);
         return ResponseEntity.status(HttpStatus.CREATED).body(result);
     }
 }
