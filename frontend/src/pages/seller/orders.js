@@ -1,4 +1,4 @@
-function sellerHeading(page, heading, subheading) {
+function sellerHeading(page, heading, subheading='') {
   page.append(title(heading), el('p','store-catalog-note seller-subheading',subheading));
 }
 
@@ -24,7 +24,7 @@ function readOnlyField(name,label,value) {
 }
 
 function sellerResult(page,heading,message,...controls) {
-  sellerHeading(page,heading,'UniGear • DEMO_VND');
+  sellerHeading(page,heading);
   page.append(el('p','receipt-notice',message),sellerActions(...controls));
 }
 
@@ -48,18 +48,18 @@ async function sellerOrderPage(page,query) {
   const orders=groupSellerOrders(await api('shop/orders'));
   const orderId=query.get('order');
   if(!orderId){
-    sellerHeading(page,'Đơn hàng của shop','Thanh toán theo shop: tiền hàng và phí giao');
+    sellerHeading(page,'Đơn hàng của shop');
     const ordersList=[...orders.values()].map(order=>({...order,code:'UG'+order.order_id,
       valueBand:order.total<200000?'Dưới 200.000đ':'Từ 200.000đ',
       searchItems:order.items.map(item=>item.name+' '+item.variant).join(' ')
     }));
     page.append(managementTable(ordersList,[
-      ['Mã đơn / khách',o=>o.code+' • '+(o.recipient_name||'—')],
-      ['Giá trị khách trả',o=>currency(o.total)],['Trạng thái',o=>labels[o.status]],
+      ['Đơn hàng',o=>o.code+' • '+(o.recipient_name||'—')],
+      ['Tổng tiền',o=>currency(o.total)],['Trạng thái',o=>labels[o.status]],
       ['Thao tác',o=>link('Xử lý',sellerOrderUrl(o.order_id),'design-action seller-table-action')]
     ],[['status','Trạng thái'],['valueBand','Giá trị']],null,true,{
       placeholder:'Mã đơn, tên khách, phân loại', dateKey:'created_at',
-      sorts:[['new','Ngày đặt giảm → Mã đơn giảm'],['old','Ngày đặt tăng → Mã đơn tăng']],
+      sorts:[['new','Mới nhất'],['old','Cũ nhất']],
       sort:(a,b,key)=>(key==='old'?1:-1)*(new Date(a.created_at)-new Date(b.created_at)||a.order_id-b.order_id),
       defaults:{status:query.get('tab')==='pending'?'PENDING':''}, datesFirst:true
     }));
@@ -72,8 +72,8 @@ async function sellerOrderPage(page,query) {
   }
   const code='UG'+orderId, path='shop/orders/'+orderId, canCancel=['PENDING','CONFIRMED'].includes(order.status);
   if(query.get('view')==='cancel'&&canCancel){
-    sellerHeading(page,'Hủy đơn '+code,'Khách được hoàn toàn bộ tiền về ví, hàng trở lại kho');
-    page.append(managementForm([textField('reason','Lý do hủy (khách sẽ đọc được)',500)],'Xác nhận hủy đơn',async input=>{
+    sellerHeading(page,'Hủy đơn '+code,'Khách hàng sẽ được hoàn toàn bộ tiền.');
+    page.append(managementForm([textField('reason','Lý do hủy (gửi cho khách hàng)',500)],'Xác nhận hủy đơn',async input=>{
       await api(path,'POST',{action:'cancel',reason:input.reason.trim()});
       location.hash=sellerOrderUrl(orderId);
       tell('Đã hủy đơn và hoàn tiền cho khách.');
@@ -81,13 +81,13 @@ async function sellerOrderPage(page,query) {
     return;
   }
   // PENDING -> CONFIRMED -> SHIPPING by the shop; DELIVERED by the customer, then the shop gets the money
-  const note={PENDING:'Đơn mới. Xác nhận trong 48 giờ, nếu không hệ thống tự hủy và hoàn tiền cho khách.',
-    CONFIRMED:'Đã xác nhận. Chuẩn bị hàng rồi giao cho đơn vị vận chuyển.',
-    SHIPPING:'Đang giao. Khi khách xác nhận đã nhận hàng, tiền của đơn vào ví của shop.',
-    DELIVERED:'Khách đã nhận hàng. Tiền của đơn đã vào ví của shop.',
+  const note={PENDING:'Hãy xác nhận đơn trong 48 giờ. Quá thời gian này, đơn sẽ tự hủy và khách được hoàn tiền.',
+    CONFIRMED:'Hãy chuẩn bị hàng và giao cho đơn vị vận chuyển.',
+    SHIPPING:'Tiền sẽ vào ví của shop khi khách xác nhận đã nhận hàng.',
+    DELIVERED:'Khách đã nhận hàng. Tiền đã vào ví của shop.',
     CANCELLED:'Đơn đã hủy, khách đã được hoàn tiền.'+(order.cancel_reason?' Lý do: '+apiMessage(order.cancel_reason):'')}[order.status];
   const next={PENDING:['Xác nhận đơn','confirm'],CONFIRMED:['Giao cho vận chuyển','ship']}[order.status];
-  sellerHeading(page,'Xử lý đơn '+code,[order.shop,labels[order.status],date(order.created_at)].join(' • '));
+  sellerHeading(page,'Đơn hàng '+code,[order.shop,labels[order.status],date(order.created_at)].join(' • '));
   page.append(el('p','rating-notice',note));
   if(order.status!=='CANCELLED'){
     const progress=card();
@@ -111,8 +111,8 @@ async function sellerOrderPage(page,query) {
 // The bought lines of one order (seller and admin pages)
 function orderItemsTable(order) {
   return managementTable(order.items,[
-    ['Sản phẩm tại thời điểm mua',i=>i.name+' • '+i.variant],['Số lượng',i=>i.quantity],
-    ['Đơn giá',i=>currency(i.price)],['Tổng dòng',i=>currency(lineTotal(i))]
+    ['Sản phẩm',i=>i.name+' • '+i.variant],['Số lượng',i=>i.quantity],
+    ['Đơn giá',i=>currency(i.price)],['Thành tiền',i=>currency(lineTotal(i))]
   ],[],null,false);
 }
 
@@ -121,9 +121,9 @@ async function sellerWalletPage(page) {
   const openOrders=[...groupSellerOrders(lines).values()].filter(o=>!['DELIVERED','CANCELLED'].includes(o.status));
   const held=openOrders.reduce((sum,o)=>sum+o.total,0);
   const metrics=el('div','workspace-metrics seller-wallet-metrics');
-  sellerHeading(page,'Ví và giao dịch Shop','SELLER • DEMO_VND');
+  sellerHeading(page,'Ví và giao dịch');
   for(const [label,value,detail] of [
-    ['Khả dụng',wallet.balance,'Tiền demo đã mở'],['Đang chờ',held,'Theo đơn chưa xác nhận nhận']
+    ['Khả dụng',wallet.balance,'Tiền từ đơn đã hoàn tất'],['Đang chờ',held,'Tiền từ đơn chưa hoàn tất']
   ]){
     const tile=card();
     tile.append(el('small','',label),el('strong','',currency(value)),el('small','seller-metric-note',detail));
@@ -133,12 +133,12 @@ async function sellerWalletPage(page) {
     ...openOrders.map(order=>({order_id:order.order_id,type:'PENDING',pending:order.total,amount:0})),
     ...wallet.entries
   ],[
-    ['Giao dịch / tham chiếu',e=>[e.type==='PENDING'?'Đơn chưa hoàn tất':labels[e.type]||e.type,e.order_id?'UG'+e.order_id:date(e.created_at)].join(' • ')],
+    ['Giao dịch',e=>[e.type==='PENDING'?'Đơn chưa hoàn tất':labels[e.type]||e.type,e.order_id?'UG'+e.order_id:date(e.created_at)].join(' • ')],
     ['Khả dụng',e=>currency(e.amount)],['Đang chờ',e=>e.pending==null?'—':currency(e.pending)],
-    ['Trạng thái',e=>e.type==='PENDING'?'Đang chờ':e.type==='INCOME'?'Đã mở':'Đã ghi']
+    ['Trạng thái',e=>e.type==='PENDING'?'Đang chờ':'Hoàn tất']
   ],[],null,false));
   const explanation=card();
-  explanation.append(el('h2','','Khi nào tiền được mở?'),
-    el('p','','Tiền chuyển sang Khả dụng khi khách xác nhận đã nhận hàng.'));
+  explanation.append(el('h2','','Khi nào tôi nhận được tiền?'),
+    el('p','','Tiền của đơn chuyển sang mục Khả dụng khi khách xác nhận đã nhận hàng.'));
   page.append(explanation);
 }

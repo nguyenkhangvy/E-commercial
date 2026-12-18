@@ -20,17 +20,17 @@ async function product(page,id,query) {
   if(picker)variant.hidden=true;
   const selection=el('strong'), variantSummary=el('div','product-selection');
   variantSummary.append(selection,stockDetail);
-  const stockNotice=el('p','rating-notice','Loại đang chọn đã hết hàng. Bạn có thể chọn phân loại khác.');
-  const form=submitForm([el('small','store-catalog-note','Giá bán'),amount,variant,...(picker?[picker.element]:[]),variantSummary,stockNotice,quantity],'Thêm vào giỏ',async d=>{
+  const stockNotice=el('p','rating-notice','Phân loại này đã hết hàng. Bạn có thể chọn phân loại khác.');
+  const form=submitForm([amount,variant,...(picker?[picker.element]:[]),variantSummary,stockNotice,quantity],'Thêm vào giỏ',async d=>{
     if(!requireBuyer())return;
     await api('shop/cart/'+d.variant,'PUT',{quantity:Number(d.quantity),selected:true,add:true});
     location.hash='gio-hang';
   });
   function update(){const v=p.variants.find(x=>String(x.variantId)===select.value);
-    amount.textContent=currency(v?.price||0);stock.textContent=v?.stock?'CÒN HÀNG':'TẠM HẾT HÀNG';
+    amount.textContent=currency(v?.price||0);stock.textContent=v?.stock?'Còn hàng':'Tạm hết hàng';
     selection.textContent=v?'Đã chọn: '+v.name.replaceAll(' / ',' • '):'Chưa có phân loại';
     mediaVariant.textContent=v?.name.replace(' / ',' • ')||'';
-    stockDetail.textContent=v?[v.sku?'Mã loại: '+v.sku:'','Tồn kho: '+v.stock].filter(Boolean).join(' | '):'';
+    stockDetail.textContent=v?.stock?'Còn '+v.stock+' sản phẩm':'';
     stock.dataset.available=String(Boolean(v?.stock));
     picker?.update(select.value);
     const src=productVariantImage(p.name,v,p.thumbnailUrl);
@@ -52,7 +52,7 @@ async function product(page,id,query) {
     update();
   };
   update();
-  panel.append(el('h2','',p.name),el('p','store-catalog-note',p.description),form);
+  panel.append(form);
   if(!account||role()==='customer'){
     let saved=account&&(await api('shop/saved-products')).includes(p.productId);
     const label=()=>saved?'Bỏ lưu sản phẩm':'Lưu sản phẩm';
@@ -71,7 +71,7 @@ async function product(page,id,query) {
     form.append(actions);
   }
   const media=card();
-  media.append(el('h2','','Ảnh đang chọn'),photo,mediaVariant,stock);
+  media.append(photo,mediaVariant,stock);
   columns.classList.add('product-detail-columns');
   columns.append(media,panel);
   const ratings=await api('shop/products/'+id+'/ratings').catch(()=>null);
@@ -79,14 +79,12 @@ async function product(page,id,query) {
   byline.append(link(shop.name,'#shop/'+shop.storeId,'product-shop-link'));
   if(ratings?.length)byline.append(' • ★ '+(ratings.reduce((sum,r)=>sum+Number(r.rating),0)/ratings.length).toFixed(1)+' • '+ratings.length+' đánh giá');
   const description=card();
-  description.append(el('h2','','Mô tả sản phẩm'),el('p','store-catalog-note',[
-    'Cửa hàng: '+shop.name,p.categoryName?'Danh mục: '+p.categoryName:'',p.description
-  ].filter(Boolean).join(' • ')));
-  page.append(title(p.name),byline,columns,description);
+  description.append(el('h2','','Mô tả sản phẩm'),el('p','store-catalog-note',p.description||'Shop chưa thêm mô tả.'));
+  page.append(title(p.name),byline,columns,description,el('h2','','Đánh giá từ người mua'));
   if(ratings?.length)page.append(managementTable(ratings,[
     ['Khách hàng',rating=>rating.customer_name||'Khách đã mua'],
     ['Đánh giá',rating=>'★ '+rating.rating+(rating.comment?' · '+rating.comment:'')]
   ],[],null,false));
   else page.append(el('p','store-catalog-note',ratings?'Chưa có đánh giá.':'Chưa tải được đánh giá.'));
-  page.append(link('Khám phá sản phẩm',returnTo));
+  page.append(link('Tiếp tục mua sắm',returnTo));
 }

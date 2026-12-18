@@ -1,10 +1,10 @@
 async function accountSettings(page) {
-  const a=await api('sessions');page.append(title('Hồ sơ của tôi'),el('p','store-catalog-note','Tài khoản '+a.email+' • '+a.role+' cố định'));
+  const a=await api('sessions');page.append(title('Hồ sơ của tôi'));
   const profile=card(),security=el('section','profile-security'),current=field('current','Mật khẩu hiện tại','password'),pass=field('password','Mật khẩu mới','password');
   pass.querySelector('input').minLength=8;pass.querySelector('input').autocomplete='new-password';
-  const email=field('email','Email','email',a.email), userRole=field('role','Vai trò • chỉ đọc','text',a.role);
-  for(const field of [email,userRole]) field.querySelector('input').disabled=true;
-  const fields=[field('name','Họ và tên','text',a.name),field('phone','Số điện thoại','tel',a.phone||''),email,userRole];
+  const email=field('email','Email','email',a.email);
+  email.querySelector('input').disabled=true;
+  const fields=[field('name','Họ và tên','text',a.name),field('phone','Số điện thoại','tel',a.phone||''),email];
   const profileForm=submitForm(fields,'Lưu thay đổi',async d=>{
     await api('shop/profile','PUT',d);
     account=await api('sessions');
@@ -13,7 +13,7 @@ async function accountSettings(page) {
   });
   const info=el('div','registration-grid');
   info.append(...fields);profileForm.prepend(info);
-  profile.append(el('h2','','Thông tin'),profileForm);
+  profile.append(el('h2','','Thông tin cá nhân'),profileForm);
   const changePassword=submitForm([current,pass],'Lưu mật khẩu',async d=>{await api('shop/password','PUT',d);tell('Đã đổi mật khẩu.');await render();});
   const securityFields=el('div','registration-grid');
   securityFields.append(current,pass);changePassword.prepend(securityFields);

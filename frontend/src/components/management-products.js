@@ -89,16 +89,16 @@ function productOptionPicker(variants,onSelect,labels){
 }
 function productVisibilityButton(page,product) {
   const seller=role()==='seller';
-  const label=seller?'Xóa mềm sản phẩm':'Ngừng hiển thị';
+  const label=seller?'Xóa sản phẩm':'Ẩn sản phẩm';
   return button(label,()=>confirmRemoval(page,{
-    title:seller?'Xóa mềm sản phẩm '+product.name+'?':'Vô hiệu hóa sản phẩm?',
+    title:seller?'Xóa sản phẩm này?':'Ẩn sản phẩm này?',
     detail:product.name,
-    warning:seller?'Sản phẩm và mọi phân loại sẽ ngừng bán, không khôi phục được trên trang này. Đơn hàng cũ vẫn giữ thông tin đã mua.':null,
-    confirmLabel:seller?'Xác nhận xóa mềm':label,cancelLabel:seller?'Giữ sản phẩm':'Quay lại',
+    warning:seller?'Sản phẩm sẽ ngừng bán và không khôi phục được. Các đơn hàng đã đặt không bị ảnh hưởng.':null,
+    confirmLabel:seller?'Xóa sản phẩm':label,cancelLabel:seller?'Giữ sản phẩm':'Quay lại',
     remove:async()=>{
       await api('shop/management/products/'+product.product_id+'/visibility','PUT',{action:'hide'});
       location.hash=sellerProducts;
-      tell(seller?'Đã xóa mềm sản phẩm.':'Đã vô hiệu hóa sản phẩm.');
+      tell(seller?'Đã xóa sản phẩm.':'Đã ẩn sản phẩm.');
     }
   }));
 }

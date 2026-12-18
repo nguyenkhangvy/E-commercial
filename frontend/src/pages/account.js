@@ -3,7 +3,7 @@
 async function walletPage(page){
   const wallet=await api('shop/wallet');
   page.classList.add('buyer-wallet');
-  page.append(title('Ví UniGear'),el('p','store-catalog-note','Số dư dùng để thanh toán đơn hàng UniGear.'));
+  page.append(title('Ví UniGear'),el('p','store-catalog-note','Dùng để thanh toán mọi đơn hàng trên UniGear.'));
   const now=new Date();
   const monthPaid=wallet.entries.reduce((total,entry)=>{
     const when=new Date(entry.created_at);
@@ -31,7 +31,7 @@ async function walletPage(page){
   if(entries.length){
     page.append(managementTable(entries,[
       ['Giao dịch',entry=>entry.order_id?link('Đơn UG'+entry.order_id,'#order/'+entry.order_id):date(entry.created_at)],
-      ['Loại',entry=>labels[entry.type]||entry.type],
+      ['Loại',entry=>entry.type==='ADMIN_ADJUST'?(Number(entry.amount)>0?'Nạp tiền':'Trừ tiền'):labels[entry.type]||entry.type],
       ['Số tiền',entry=>(Number(entry.amount)>0?'+':'')+currency(entry.amount)],
       ['Số dư sau',entry=>currency(entry.balanceAfter)]
     ],[],null,false));
@@ -41,27 +41,19 @@ async function walletPage(page){
 async function addressesPage(page,selectedId) {
   const list=await api('shop/addresses');
   const selected=list.find(address=>String(address.address_id)===selectedId);
-  page.append(title('Sổ địa chỉ nhận hàng'),
-    el('p','store-catalog-note','Địa chỉ đã dùng được lưu trong từng đơn hàng.'));
+  page.append(title('Sổ địa chỉ'));
   if(list.length){
     page.append(managementTable(list,[
       ['Người nhận',()=>[account.name,account.phone].filter(Boolean).join(' · ')],
       ['Địa chỉ',address=>[address.detail,address.ward,address.district,address.province].join(', ')],
-      ['Nhãn',address=>address.is_default?'Mặc định':'—'],
-      ['Thao tác',address=>link('Chọn','#dia-chi?id='+address.address_id)]
+      ['Mặc định',address=>address.is_default?'✓':''],
+      ['Thao tác',address=>link('Sửa','#dia-chi?id='+address.address_id)]
     ],[],null,false));
   }else page.append(el('p','','Chưa có địa chỉ nhận hàng.'));
-  const recipient=field('recipient','Người nhận','text',selected?.recipient_name||account.name);
-  const phone=field('recipientPhone','Điện thoại','tel',selected?.phone||account.phone||'');
-  const label=field('label','Nhãn','text',selected?.label||'');
-  for(const item of [recipient,phone,label]){
-    const input=item.querySelector('input');
-    input.readOnly=true;input.required=false;
-  }
-  const fields=[recipient,phone,field('province','Tỉnh / thành phố','text',selected?.province||''),
+  const fields=[field('province','Tỉnh / Thành phố','text',selected?.province||''),
     field('district','Quận / Huyện','text',selected?.district||''),
     field('ward','Phường / Xã','text',selected?.ward||''),
-    field('detail','Địa chỉ chi tiết','text',selected?.detail||'')];
+    field('detail','Số nhà, tên đường','text',selected?.detail||'')];
   const form=submitForm(fields,'Lưu địa chỉ',async data=>{
     const {province,district,ward,detail}=data;
     await api(selected?'shop/addresses/'+selected.address_id:'shop/addresses',selected?'PUT':'POST',{province,district,ward,detail});
@@ -69,11 +61,9 @@ async function addressesPage(page,selectedId) {
     else await render();
   });
   const formGrid=el('div','registration-grid');
-  const defaultStatus=field('defaultStatus','Đặt mặc định','text',selected?.is_default?'Có':'Không');
-  defaultStatus.querySelector('input').readOnly=true;
-  formGrid.append(...fields,defaultStatus,label);form.prepend(formGrid);
+  formGrid.append(...fields);form.prepend(formGrid);
   const editor=card();
-  editor.append(el('h2','','Thêm / sửa địa chỉ'),form);
+  editor.append(el('h2','',selected?'Sửa địa chỉ':'Thêm địa chỉ mới'),form);
   if(selected){
     const actions=el('div','store-actions address-actions');
     if(!selected.is_default) actions.append(button('Đặt làm mặc định',async()=>{
@@ -83,20 +73,19 @@ async function addressesPage(page,selectedId) {
     actions.append(button('Xóa địa chỉ',()=>confirmRemoval(page,{
       title:selected.label?'Xóa địa chỉ '+selected.label+'?':'Xóa địa chỉ này?',
       detail:[selected.recipient_name||account.name,[selected.detail,selected.ward,selected.district,selected.province].filter(Boolean).join(', ')].filter(Boolean).join(' • '),
-      warning:'Địa chỉ sẽ được xóa khỏi sổ nhận hàng. Các đơn đã đặt vẫn giữ địa chỉ đã lưu.',
+      warning:'Các đơn hàng đã đặt không bị ảnh hưởng.',
       confirmLabel:'Xóa địa chỉ',
       cancelLabel:'Giữ địa chỉ',
       remove:async()=>{
         await api('shop/addresses/'+selected.address_id,'DELETE');
         const remaining=list.filter(address=>address.address_id!==selected.address_id);
         const notice=el('p','receipt-notice removal-receipt',
-          (selected.label?'Địa chỉ '+selected.label:'Địa chỉ đã chọn')+' đã được xóa. Các đơn đã đặt vẫn giữ địa chỉ đã lưu.');
+          (selected.label?'Địa chỉ '+selected.label:'Địa chỉ đã chọn')+' đã được xóa.');
         notice.setAttribute('role','status');
         page.replaceChildren(title('Đã xóa địa chỉ'),notice);
         if(remaining.length)page.append(managementTable(remaining,[
           ['Người nhận',address=>[address.recipient_name||account.name,address.phone||account.phone].filter(Boolean).join(' • ')],
-          ['Địa chỉ còn lại',address=>[address.detail,address.ward,address.district,address.province].filter(Boolean).join(', ')],
-          ['Nhãn',address=>address.label||'—']
+          ['Địa chỉ',address=>[address.detail,address.ward,address.district,address.province].filter(Boolean).join(', ')]
         ],[],null,false));
         else page.append(el('p','','Chưa có địa chỉ nhận hàng.'));
         page.append(sellerActions(link('Quản lý địa chỉ','#dia-chi',primary),link('Về hồ sơ','#tai-khoan')));

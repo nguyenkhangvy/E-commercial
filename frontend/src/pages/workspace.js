@@ -8,7 +8,7 @@ async function workspace(page,section,query) {
     redirect('#ho-so-mo-shop');
     return;
   }
-  page.className='workspace management-workspace'+(admin?' admin-workspace':' seller-workspace');side.append(link('UniGear','#san-pham','auth-brand'),el('small','',admin?'ADMIN CONSOLE':'SELLER CENTER'),nav);page.append(side,main);
+  page.className='workspace management-workspace'+(admin?' admin-workspace':' seller-workspace');side.append(link('UniGear','#san-pham','auth-brand'),el('small','',admin?'Quản trị':'Kênh người bán'),nav);page.append(side,main);
   nav.id='workspace-navigation';
   const menu=button('Menu',()=>{
     menu.setAttribute('aria-expanded',String(side.classList.toggle('workspace-menu-open')));
@@ -20,16 +20,15 @@ async function workspace(page,section,query) {
   const items=[['','Tổng quan'],['san-pham','Sản phẩm'],['don-hang','Đơn hàng'],['vi','Ví và giao dịch']];
   if(admin)items.splice(1,items.length,
     ['tai-khoan','Tài khoản'],['cua-hang','Cửa hàng'],['san-pham','Sản phẩm'],['don-hang','Đơn hàng'],
-    ['khieu-nai','Khiếu nại'],['vi','Ví demo'],['danh-muc','Danh mục'],['nhat-ky','Audit log']);else items.push(['tin-nhan','Tin nhắn'],['ho-so','Hồ sơ shop']);
+    ['khieu-nai','Khiếu nại'],['vi','Ví'],['danh-muc','Danh mục'],['nhat-ky','Nhật ký hoạt động']);else items.push(['tin-nhan','Tin nhắn'],['ho-so','Hồ sơ shop']);
   if(!admin)items[3][1]='Ví & giao dịch';
-  const activeSection=section==='tao-tai-khoan'&&query.get('role')==='seller'?'cua-hang':({'sua-san-pham':'san-pham','diem-sao':'san-pham','hoi-thoai':'khieu-nai','tao-tai-khoan':'tai-khoan','email':'cua-hang','chi-tiet-cua-hang':'cua-hang','chi-tiet-tai-khoan':'tai-khoan'})[section]||section||'';
+  const activeSection=section==='tao-tai-khoan'&&query.get('role')==='seller'?'cua-hang':({'sua-san-pham':'san-pham','diem-sao':'san-pham','hoi-thoai':'khieu-nai','tao-tai-khoan':'tai-khoan','chi-tiet-cua-hang':'cua-hang','chi-tiet-tai-khoan':'tai-khoan'})[section]||section||'';
   for(const [slug,name] of items){const a=link(name,slug==='tin-nhan'?'#tin-nhan':'#quan-ly'+(slug?'/'+slug:''));if(activeSection===slug)a.setAttribute('aria-current','page');nav.append(a);}
   nav.append(button('Đăng xuất',async()=>{await api('sessions','DELETE');account=null;walletReceipt=null;nextAfterLogin=null;redirect('#dang-nhap');}));
   const topbar=el('header');
   topbar.append(el('b','',admin?'Quản trị UniGear':shop?shop.name+' / '+shopStatus(shop):'Cửa hàng'));
   const profileActions=el('div','workspace-profile-actions');
-  profileActions.append(el('span','seller-role-badge',(admin?'ADMIN':'SELLER')+' • Vai trò cố định'),
-    link('Hồ sơ',sellerProfile));
+  profileActions.append(link('Hồ sơ của tôi',sellerProfile));
   topbar.append(profileActions);main.append(topbar);
   if(admin&&section!=='cua-hang'&&section!=='chi-tiet-cua-hang'){
     await adminWorkspace(main,data,section,query);
@@ -53,21 +52,21 @@ async function workspace(page,section,query) {
       return {...shop,code:'SHOP-'+String(shop.store_id).padStart(4,'0'),
         owner:owner?.full_name||'',email:owner?.email||'',displayStatus:shopStatus(shop)};
     });
-    sellerHeading(main,pending?'Hồ sơ mở shop chờ duyệt':'Quản lý cửa hàng','Quản lý hồ sơ, xét duyệt và trạng thái cửa hàng');
+    sellerHeading(main,pending?'Hồ sơ mở shop chờ duyệt':'Quản lý cửa hàng');
     main.append(
       sellerActions(link(pending?'Tất cả cửa hàng':'Hồ sơ chờ duyệt ('+queue.length+')',
         '#quan-ly/cua-hang'+(pending?'':'?status=pending'),pending?'design-action':primary)),
       managementTable(stores,[
         ['Cửa hàng',shop=>shop.name],['Chủ shop',shop=>shop.owner],['Email',shop=>shop.email],
-        ['Điện thoại',shop=>shop.phone],['Trạng thái',shop=>shop.displayStatus],
+        ['Số điện thoại',shop=>shop.phone],['Trạng thái',shop=>shop.displayStatus],
         ['Thao tác',shop=>link('Xem hồ sơ',
           '#quan-ly/chi-tiet-cua-hang?id='+shop.store_id+(pending?'&from=pending':''),'design-action seller-table-action')]
       ],pending?[]:[['displayStatus','Trạng thái']],pending?null:'unigear-admin-shops:'+account.id,
       true,{
         placeholder:'Tên shop, chủ shop, email hoặc mã hồ sơ',
-        action:link('Tạo Seller / cửa hàng','#quan-ly/tao-tai-khoan?role=seller',primary),
-        sorts:[['name','Tên cửa hàng • A → Z'],['name-desc','Tên cửa hàng • Z → A']],
-        secondarySorts:[['new','Mã hồ sơ • Giảm dần'],['old','Mã hồ sơ • Tăng dần']],
+        action:link('Tạo cửa hàng','#quan-ly/tao-tai-khoan?role=seller',primary),
+        sorts:[['name','Tên A → Z'],['name-desc','Tên Z → A']],
+        secondarySorts:[['new','Mới nhất'],['old','Cũ nhất']],
         sort:(a,b,key,secondary)=>{
           const nameOrder=a.name.localeCompare(b.name,'vi');
           return (key==='name-desc'?-nameOrder:nameOrder)||
@@ -90,11 +89,11 @@ async function workspace(page,section,query) {
     if(o.status==='CANCELLED')continue;      // the customer got this money back
     paid+=o.total;if(o.status!=='DELIVERED')held+=o.total;if(o.status==='PENDING')pending++;
     const day=new Date(o.created_at).toLocaleDateString('vi-VN');days.set(day,(days.get(day)||0)+o.total);}
-  sellerHeading(main,'Tổng quan shop',[shop?.name,'Hôm nay, '+new Date().toLocaleDateString('vi-VN'),'Tiền DEMO_VND'].filter(Boolean).join(' • '));
+  sellerHeading(main,'Tổng quan shop',[shop?.name,'Hôm nay, '+new Date().toLocaleDateString('vi-VN')].filter(Boolean).join(' • '));
   const metrics=el('div','workspace-metrics');main.append(metrics);
   const wallet=await api('shop/wallet');
-  const kpis=[['Đơn mới',pending],['Thanh toán từ khách',currency(paid)],['Ví đang chờ',currency(held)],['Ví khả dụng',currency(wallet.balance)]];
-  const metricNotes=['Cần xác nhận','Giá trị đã thu qua ví','Chờ xác nhận nhận hàng','Tiền demo đã mở'];
+  const kpis=[['Đơn mới',pending],['Doanh số',currency(paid)],['Ví đang chờ',currency(held)],['Ví khả dụng',currency(wallet.balance)]];
+  const metricNotes=['Cần xác nhận','Không tính đơn đã hủy','Chờ khách nhận hàng','Tiền từ đơn đã hoàn tất'];
   for(const [index,[k,v]] of kpis.entries()){
     const c=card();c.append(el('small','',k),el('strong','',String(v)));
     if(index===1||index===3)c.classList.add('desktop-workspace-metric');
@@ -109,13 +108,13 @@ async function workspace(page,section,query) {
   main.append(tasks);
   const top=card(), list=el('ol','seller-best-products');
   top.classList.add('seller-overview-top','desktop-workspace-queue');
-  top.append(el('h2','','Top 3 sản phẩm bán chạy của shop'),el('p','store-catalog-note','Xếp theo số lượng đã giao'));
+  top.append(el('h2','','Sản phẩm bán chạy'),el('p','store-catalog-note','Theo số lượng đã giao'));
   for(const [name,qty] of [...best].sort((a,b)=>b[1]-a[1]).slice(0,3)){
     const item=el('li');
     item.append(el('span','',name),el('span','',qty+' sản phẩm'));
     list.append(item);
   }
-  top.append(best.size?list:el('p','','Chưa có sản phẩm đã giao.'));
+  top.append(best.size?list:el('p','','Chưa có đơn hàng nào hoàn tất.'));
   main.append(top);
   const activity=salesActivity(days,currency,undefined,true);
   activity.classList.add('desktop-workspace-queue');

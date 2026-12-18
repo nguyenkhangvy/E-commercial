@@ -4,17 +4,17 @@ async function adminOrderPage(page,data,query){
   const orders=groupSellerOrders(lines),id=query.get('order'),home=link('Về danh sách đơn',sellerOrders);
   if(!id){
     const store=data.shops.find(s=>String(s.store_id)===query.get('store'));
-    managementHeading(page,store?'Đơn hàng của '+store.name:'Đơn hàng toàn sàn');
+    managementHeading(page,store?'Đơn hàng của '+store.name:'Quản lý đơn hàng');
     const cases=new Set(claims.map(c=>c.order_id));
     const rows=[...orders.values()].filter(o=>!store||o.store_id===store.store_id)
       .map(o=>({...o,code:'UG'+o.order_id,caseState:cases.has(o.order_id)?'Có khiếu nại':'Không có',
         searchItems:o.items.map(i=>i.name+' '+i.variant).join(' ')}));
     page.append(managementTable(rows,[
-      ['Đơn',o=>o.code],['Shop',o=>o.shop],['Khách trả',o=>currency(o.total)],['Trạng thái',o=>labels[o.status]],
+      ['Đơn',o=>o.code],['Shop',o=>o.shop],['Tổng tiền',o=>currency(o.total)],['Trạng thái',o=>labels[o.status]],
       ['Khiếu nại',o=>o.caseState],['Thao tác',o=>link('Chi tiết',sellerOrderUrl(o.order_id),'design-action seller-table-action')]
     ],[['shop','Shop'],['status','Trạng thái'],['caseState','Khiếu nại']],null,true,{
       placeholder:'Mã đơn, tên khách, shop, phân loại',dateKey:'created_at',datePosition:2,
-      sorts:[['new','Ngày đặt giảm → Mã đơn tăng'],['old','Ngày đặt tăng → Mã đơn tăng']],
+      sorts:[['new','Mới nhất'],['old','Cũ nhất']],
       sort:(a,b,key)=>(key==='old'?1:-1)*(new Date(a.created_at)-new Date(b.created_at))||a.order_id-b.order_id
     }));
     if(store)page.append(sellerActions(link('Về hồ sơ cửa hàng','#quan-ly/chi-tiet-cua-hang?id='+store.store_id),home));

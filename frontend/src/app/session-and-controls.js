@@ -22,9 +22,10 @@ const title = t => el('h1','',t);
 const primary = 'design-action primary';
 const labels = {PENDING:'Chờ xác nhận',CONFIRMED:'Đã xác nhận',SHIPPING:'Đang giao',DELIVERED:'Đã nhận',
   CANCELLED:'Đã hủy',APPROVED:'Đã duyệt',REJECTED:'Đã từ chối',ACTIVE:'Đang hoạt động',SUSPENDED:'Cần bổ sung',
-  DISABLED:'Đã khóa',PAYMENT:'Thanh toán',INCOME:'Thu nhập',REFUND:'Hoàn tiền',ADMIN_ADJUST:'Điều chỉnh số dư'};
+  DISABLED:'Đã khóa',PAYMENT:'Thanh toán',INCOME:'Thu nhập',REFUND:'Hoàn tiền',ADMIN_ADJUST:'Điều chỉnh số dư',
+  CUSTOMER:'Người mua',SELLER:'Người bán',ADMIN:'Quản trị viên'};
 // Products and complaints use the same status codes with other words
-const productLabels = {PENDING:'Chờ duyệt',APPROVED:'Đã duyệt',REJECTED:'Bị từ chối',HIDDEN:'Admin đã ẩn'};
+const productLabels = {PENDING:'Chờ duyệt',APPROVED:'Đã duyệt',REJECTED:'Bị từ chối',HIDDEN:'Đã bị ẩn'};
 const claimLabels = {PENDING:'Chờ xử lý',APPROVED:'Đã chấp nhận',REJECTED:'Đã từ chối'};
 let account=null, renderVersion=0, noticeTimer, nextAfterLogin=null;
 const role = () => account?.role.toLowerCase();

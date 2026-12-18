@@ -102,10 +102,10 @@ async function catalog(page,query,shopId) {
     page.append(title('Khám phá'),filterTitle,search,controls);
   }else if(shopId)page.append(title(heading));
   else page.append(controls,title(heading));
-  if(home)page.append(el('p','store-catalog-note','Giá dễ tiếp cận · Lựa chọn theo phân loại · Thanh toán bằng ví UniGear'));
+  if(home)page.append(el('p','store-catalog-note','Đồ công nghệ giá tốt cho góc học tập của bạn'));
   if(shopId){
     const shop=shops.find(item=>item.storeId===shopId);
-    page.append(el('p','store-catalog-note',[shop?.description,'Shop đã được duyệt'].filter(Boolean).join(' • ')));
+    if(shop?.description)page.append(el('p','store-catalog-note',shop.description));
     page.append(button('Chat với shop',()=>openShopChat(shopId),primary));
     const tabs=el('nav','live-tabs shop-category-tabs');
     tabs.setAttribute('aria-label','Danh mục của shop');
@@ -239,7 +239,7 @@ async function catalog(page,query,shopId) {
           price.textContent=currency(variant.price);
           const src=productVariantImage(p.name,variant,p.thumbnailUrl);
           if(src){photo.firstElementChild.src=src;photo.firstElementChild.hidden=false;}
-        }catch{metadata.textContent=shop+' • Chưa tải được tồn kho';}
+        }catch{metadata.textContent=shop;}
       };
       c.append(name,photo,price,metadata,add);
       grid.append(c);

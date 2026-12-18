@@ -77,7 +77,7 @@ async function inbox(page,id,recipient,shopName) {
   },5000);
 
   if(!active){
-    conversation.append(el('p','inbox-empty',(id||shopName)?'Không tìm thấy cuộc trò chuyện.':recipient?'Khách này chưa nhắn tin cho shop. Cuộc trò chuyện do khách bắt đầu.':'Chưa có cuộc trò chuyện.'));
+    conversation.append(el('p','inbox-empty',(id||shopName)?'Không tìm thấy cuộc trò chuyện.':recipient?'Khách hàng này chưa nhắn tin cho shop.':'Chưa có cuộc trò chuyện.'));
     return;
   }
   const chatHeader=el('div','inbox-heading');
@@ -104,9 +104,5 @@ async function inbox(page,id,recipient,shopName) {
     input.focus();
   });
   form.classList.add('inbox-composer');
-  const hint=el('small','inbox-composer-hint','Chỉ tin nhắn chữ • Tối đa 2.000 ký tự');
-  input.setAttribute('aria-describedby','inbox-composer-hint');
-  hint.id='inbox-composer-hint';
-  form.append(hint);
   conversation.append(chatHeader,history,form);
 }

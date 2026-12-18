@@ -1,9 +1,8 @@
 'use strict';
 
 function orderRating(page,order,item,initialStars) {
-  page.replaceChildren(title('Chấm sao sản phẩm'),
-    el('p','store-catalog-note','UG'+order.order_id+' · '+item.name),
-    el('p','rating-notice','Chọn từ 1 đến 5 sao cho sản phẩm bạn đã nhận. Mỗi dòng hàng được chấm một lần.'));
+  page.replaceChildren(title('Đánh giá sản phẩm'),
+    el('p','store-catalog-note','UG'+order.order_id+' · '+item.name));
   const buttons=el('div','product-option-buttons rating-options');
   buttons.setAttribute('role','group');
   buttons.setAttribute('aria-label','Số sao');
@@ -29,10 +28,10 @@ function orderRating(page,order,item,initialStars) {
   const form=submitForm([comment],'Gửi đánh giá',async data=>{
     await api('shop/reviews/'+item.order_item_id,'POST',{stars,comment:data.comment});
     const result=card(), next=el('div','store-actions');
-    result.append(el('h2','',account.name+' • Đã mua hàng'),
-      el('p','store-catalog-note','Điểm sao của bạn đã được ghi nhận cho sản phẩm này.'));
-    next.append(link('Về chi tiết sản phẩm','#p/'+item.product_id,primary),link('Đơn đã nhận','#order/'+order.order_id));
-    page.replaceChildren(title('Đã gửi điểm đánh giá'),
+    result.append(el('h2','','Cảm ơn bạn!'),
+      el('p','store-catalog-note','Đánh giá của bạn giúp người mua khác chọn đúng sản phẩm.'));
+    next.append(link('Xem sản phẩm','#p/'+item.product_id,primary),link('Về đơn hàng','#order/'+order.order_id));
+    page.replaceChildren(title('Đã gửi đánh giá'),
       el('p','store-catalog-note','UG'+order.order_id+' • '+item.name),result,next);
   });
   const panel=card(),actions=el('div','store-actions'),commentPanel=el('details');
@@ -64,7 +63,7 @@ function orderClaim(page,order) {
   const id=order.order_id;
   page.replaceChildren(title('Gửi khiếu nại'),
     el('p','store-catalog-note','UG'+id+' · '+order.shop),
-    el('p','auth-role-notice','Quản trị viên sẽ đọc khiếu nại, xem tin nhắn giữa bạn và shop rồi trả lời. Mỗi đơn gửi được một khiếu nại.'));
+    el('p','auth-role-notice','UniGear sẽ xem xét khiếu nại cùng tin nhắn giữa bạn và shop, rồi phản hồi cho bạn. Mỗi đơn gửi được một khiếu nại.'));
   const orderField=field('order','Mã đơn','text','UG'+id);
   orderField.querySelector('input').readOnly=true;
   const fields=[orderField,textField('reason','Nội dung khiếu nại',1000)];
@@ -100,7 +99,7 @@ function buyerOrderButtons(page,order){
   const path='shop/orders/'+order.order_id, buttons=[];
   if(['PENDING','CONFIRMED'].includes(order.status))buttons.push(button('Hủy đơn',()=>confirmRemoval(page,{
     title:'Hủy đơn UG'+order.order_id+'?',detail:order.shop,
-    warning:'Đơn bị hủy ngay và toàn bộ tiền được hoàn về ví UniGear của bạn.',
+    warning:'Toàn bộ tiền sẽ được hoàn về ví UniGear của bạn.',
     confirmLabel:'Xác nhận hủy đơn',cancelLabel:'Giữ đơn',
     remove:async()=>{await api(path,'POST',{action:'cancel'});await render();tell('Đã hủy đơn và hoàn tiền về ví.');}
   })));
@@ -171,21 +170,21 @@ function orderList(page,filter,groups,claims,claimId) {
 
 function orderDetail(page,order,items,claim) {
   const id=order.order_id, status=order.status;
-  const heading={SHIPPING:'Đơn đang giao',DELIVERED:'Đơn UG'+id+' đã nhận'}[status]||'Chi tiết đơn UG'+id;
-  const note={PENDING:'Đơn đã được thanh toán bằng ví và đang chờ shop xác nhận.',
+  const heading='Đơn hàng UG'+id;
+  const note={PENDING:'Đơn hàng đã được thanh toán và đang chờ shop xác nhận.',
     CONFIRMED:'Shop đã xác nhận và đang chuẩn bị hàng.',
-    SHIPPING:'Chỉ xác nhận đã nhận khi bạn đã nhận được hàng.',
-    DELIVERED:'Bạn đã nhận hàng. Bạn có thể chấm sao hoặc liên hệ shop khi cần hỗ trợ.',
+    SHIPPING:'Đơn hàng đang trên đường đến bạn. Hãy bấm “Tôi đã nhận hàng” sau khi nhận đủ hàng.',
+    DELIVERED:'Cảm ơn bạn đã mua hàng. Hãy đánh giá sản phẩm hoặc nhắn shop nếu cần hỗ trợ.',
     CANCELLED:'Đơn đã hủy, tiền đã hoàn về ví.'+(order.cancel_reason?' Lý do: '+apiMessage(order.cancel_reason):'')}[status];
   page.append(link('Về danh sách đơn hàng','#don-hang'),title(heading),
-    el('p','store-catalog-note',['UG'+id,order.shop,labels[status],date(order.created_at)].join(' • ')),
+    el('p','store-catalog-note','Đặt lúc '+date(order.created_at)),
     el('p','auth-role-notice',note));
   const box=card(), head=el('header');
   box.classList.add('live-order','buyer-order-detail');
   head.append(el('h2','',order.shop),el('strong','',labels[status]));
   box.append(head,managementTable(items,[
-    ['Sản phẩm tại thời điểm mua',item=>item.name],['Phân loại / số lượng',item=>item.variant+' × '+item.quantity],
-    ['Đơn giá',item=>currency(item.price)],['Tổng dòng',item=>currency(lineTotal(item))]
+    ['Sản phẩm',item=>item.name],['Phân loại',item=>item.variant+' × '+item.quantity],
+    ['Đơn giá',item=>currency(item.price)],['Thành tiền',item=>currency(lineTotal(item))]
   ],[],null,false));
   if(status!=='CANCELLED'){
     const timeline=card();
@@ -197,7 +196,7 @@ function orderDetail(page,order,items,claim) {
     el('p','',[order.recipient_name,order.phone,order.address].filter(Boolean).join(' · ')),
     row(el('span','','Tiền hàng'),el('strong','',currency(items.reduce((sum,line)=>sum+lineTotal(line),0)))),
     row(el('span','','Phí giao'),el('strong','',currency(order.shipping_fee))),
-    row(el('span','','Tổng đã trả'),el('strong','design-price',currency(orderTotal(items)))));
+    row(el('span','','Tổng thanh toán'),el('strong','design-price',currency(orderTotal(items)))));
   box.append(payment);
   if(status==='DELIVERED'){
     const reviews=el('details','live-card');
@@ -218,7 +217,7 @@ function orderDetail(page,order,items,claim) {
 function claimDetails(page,claim){
   const content=card(), answer=card(), actions=el('div','store-actions');
   content.append(el('h2','','Nội dung của bạn'),el('p','',claim.reason));
-  answer.append(el('h2','','Phản hồi của quản trị viên'),
+  answer.append(el('h2','','Phản hồi từ UniGear'),
     el('p','',claim.status==='PENDING'?'Khiếu nại đang chờ xử lý.':claimLabels[claim.status]+': '+claim.admin_note));
   if(claim.store_id)actions.append(button('Trao đổi với shop',()=>openShopChat(claim.store_id)));
   if(claim.order_id)actions.append(link('Về đơn UG'+claim.order_id,'#order/'+claim.order_id));

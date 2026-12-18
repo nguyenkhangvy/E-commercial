@@ -1,13 +1,3 @@
-async function mailPreviews(page,shop) {
-  const list=await api('shop/admin/mail-templates');
-  managementHeading(page,'Email thông báo · Bản xem trước',shop?shop.name+' • Mẫu email duyệt shop':'Mẫu email');
-  for(const m of (shop?list.filter(template=>template.code==='STORE_APPROVED'):list)){
-    const c=card();
-    c.append(el('h2','',m.subject),el('p','',m.body));
-    page.append(c);
-  }
-}
-
 async function sellerApplicationPage(page){
   if(role()!=='seller'){redirect('#quan-ly');return;}
   const {shops}=await api('shop/workspace');
@@ -17,21 +7,21 @@ async function sellerApplicationPage(page){
   page.className='live-registration auth-paper';
   const panel=el('section','registration-panel');
   panel.append(el('h2','',revise?'Hồ sơ cần bổ sung':'Hồ sơ đang chờ duyệt'),
-    el('p','auth-description','Yêu cầu SHOP-'+String(shop.store_id).padStart(4,'0')+' • '+shopStatus(shop)),
+    el('p','auth-description','Mã hồ sơ SHOP-'+String(shop.store_id).padStart(4,'0')+' • '+shopStatus(shop)),
     el('p',revise?'auth-role-notice application-revision':'auth-role-notice',
-      revise?'Lý do của Admin: '+(shop.review_reason||'Vui lòng cập nhật thông tin cửa hàng.'):
-        'Admin đang xem xét hồ sơ. Bạn nhận được email khi có kết quả.'));
+      revise?'Lý do: '+(shop.review_reason||'Vui lòng cập nhật thông tin cửa hàng.'):
+        'UniGear đang xem xét hồ sơ và sẽ gửi email cho bạn khi có kết quả.'));
   const signOut=button('Đăng xuất',async()=>{
     await api('sessions','DELETE');account=null;nextAfterLogin=null;redirect('#dang-nhap');
   });
   if(revise){
-    const fields=[field('name','Tên shop','text',shop.name),field('phone','Điện thoại','tel',shop.phone),
+    const fields=[field('name','Tên shop','text',shop.name),field('phone','Số điện thoại','tel',shop.phone),
       field('address','Địa chỉ shop','text',shop.store_address)];
     // The API puts a sent-back shop into the review queue again (PENDING) when its seller saves the profile
     const form=submitForm(fields,'Gửi lại hồ sơ',async data=>{
       await api('shop/store-profile','PUT',data);
       await render();
-      tell('Đã gửi lại hồ sơ. Admin sẽ xem xét.');
+      tell('Đã gửi lại hồ sơ.');
     });
     groupRegistrationFields(form,fields);
     form.append(signOut);
@@ -44,7 +34,7 @@ async function sellerApplicationPage(page){
       const {shops}=await api('shop/workspace');
       const current=shops.find(item=>item.store_id===shop.store_id);
       if(current?.status==='PENDING'){
-        tell('Hồ sơ vẫn đang chờ Admin duyệt.');
+        tell('Hồ sơ vẫn đang được xem xét.');
         return;
       }
       await render();

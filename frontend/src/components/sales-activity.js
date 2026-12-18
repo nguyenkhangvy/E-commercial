@@ -1,6 +1,6 @@
 function salesActivity(dates, formatMoney, endDate = new Date(), sellerChart = false) {
   const card = designElement('section', 'design-surface');
-  card.append(designElement('h2', '', sellerChart?'Giá trị giao dịch theo ngày':'Giá trị thanh toán theo ngày'));
+  card.append(designElement('h2', '', sellerChart?'Doanh số theo ngày':'Chi tiêu theo ngày'));
   if(sellerChart)card.classList.add('seller-activity');
   const range = document.createElement('select');
   range.setAttribute('aria-label','Khoảng thời gian thống kê');

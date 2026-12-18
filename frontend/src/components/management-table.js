@@ -9,7 +9,7 @@ function managementTable(items,columns,filters=[],storageKey,interactive=true,op
   const dates=options?.dateKey?['from','to'].map((name,index)=>
     field(name,options.dateLabels?.[index]||['Từ ngày','Đến ngày'][index],'date')):[];
   for(const dateField of dates)dateField.querySelector('input').required=false;
-  const apply=el('button',primary,'Tìm / áp dụng');
+  const apply=el('button',primary,'Tìm');
   apply.type='submit';
   const searchRow=el('div','table-control-row');
   searchRow.append(query,apply);
@@ -29,12 +29,12 @@ function managementTable(items,columns,filters=[],storageKey,interactive=true,op
     reset.type='reset';
     if(options.secondarySorts){
       const sortRow=el('div','table-sort-pair');
-      sortRow.append(selectField('sort','Sắp xếp 1',options.sorts),
-        selectField('secondarySort','Sắp xếp 2',options.secondarySorts));
+      sortRow.append(selectField('sort','Sắp xếp theo',options.sorts),
+        selectField('secondarySort','Sau đó theo',options.secondarySorts));
       form.append(sortRow);
     }else if(options.sorts){
       const sortRow=el('div','table-control-row');
-      sortRow.append(selectField('sort','Sắp xếp nhiều tiêu chí',options.sorts),reset);
+      sortRow.append(selectField('sort','Sắp xếp',options.sorts),reset);
       form.append(sortRow);
     }else searchRow.append(reset);
     form.onreset=()=>requestAnimationFrame(applyFilters);
@@ -79,8 +79,8 @@ function managementTable(items,columns,filters=[],storageKey,interactive=true,op
     if(options?.feedback){
       const filtered=Boolean(needle||state.from||state.to||filters.some(([key])=>state[key]));
       feedback.hidden=page===1&&!filtered;
-      feedback.textContent=page>1?'Trang '+page+' / '+pages+' • '+count+' kết quả mỗi trang':
-        filtered?'Đã áp dụng bộ lọc • '+matches.length+' kết quả':'';
+      feedback.textContent=page>1?'Trang '+page+' / '+pages:
+        filtered?'Tìm thấy '+matches.length+' kết quả':'';
     }
     if(options){
       for(const choice of sizes.children)choice.setAttribute('aria-pressed',String(Number(choice.dataset.size)===count));
@@ -114,9 +114,9 @@ function shoppingPolicy(page) {
   page.append(title('Chính sách mua sắm'));
   for(const [name,body] of [
     ['Thanh toán và ví','Bạn thanh toán bằng ví UniGear. Tiền hàng và phí giao được tính riêng cho từng cửa hàng.'],
-    ['Hủy đơn và hoàn tiền','Bạn hủy được đơn khi shop chưa giao hàng. Tiền của đơn được hoàn ngay về ví. Đơn shop không xác nhận trong 48 giờ cũng tự hủy và hoàn tiền. UniGear chưa hỗ trợ trả hàng sau khi đã nhận.'],
+    ['Hủy đơn và hoàn tiền','Bạn hủy được đơn khi shop chưa giao hàng. Tiền của đơn được hoàn ngay về ví. Đơn shop không xác nhận trong 48 giờ cũng tự hủy và hoàn tiền. Sau khi đã nhận hàng, đơn không thể hủy hoặc trả lại.'],
     ['Khiếu nại','Nếu có vấn đề với đơn hàng, hãy mở chi tiết đơn và gửi khiếu nại. Quản trị viên sẽ xem xét và trả lời trong mục Khiếu nại.'],
-    ['Hỗ trợ sau mua','Bạn có thể nhắn tin cho shop từ trang cửa hàng. Sau khi nhận hàng, hãy vào chi tiết đơn để chấm từ 1 đến 5 sao.']
+    ['Hỗ trợ sau mua','Bạn có thể nhắn tin cho shop từ trang cửa hàng. Sau khi nhận hàng, hãy vào chi tiết đơn để đánh giá sản phẩm.']
   ]) {const c=card();c.append(el('h2','',name),el('p','',body));page.append(c);}
   page.append(link('Tiếp tục mua','#san-pham',primary));
 }
@@ -177,9 +177,9 @@ function confirmRemoval(page, {title: headingText, detail, warning, confirmLabel
 function confirmCartRemoval(page,lines) {
   confirmRemoval(page,{
     title:'Xóa sản phẩm đã chọn khỏi giỏ?',
-    detail:lines.length+' dòng · '+[...new Set(lines.map(l=>l.shopName))].join(', '),
-    warning:lines.map(line=>line.name+' × '+line.quantity).join(', ')+' sẽ được bỏ khỏi giỏ. Các sản phẩm chưa chọn vẫn còn.',
-    confirmLabel:'Xóa '+lines.length+' dòng đã chọn',
+    detail:[...new Set(lines.map(l=>l.shopName))].join(', '),
+    warning:lines.map(line=>line.name+' × '+line.quantity).join(', ')+' sẽ được xóa khỏi giỏ hàng.',
+    confirmLabel:'Xóa '+lines.length+' sản phẩm',
     cancelLabel:'Giữ sản phẩm',
     remove:async()=>{
       await api('shop/cart/remove-selected','POST',{variants:lines.map(l=>l.variant)});
@@ -187,7 +187,7 @@ function confirmCartRemoval(page,lines) {
       const current=byId('screen').querySelector('.buyer-cart');
       if(current){
         current.querySelector('h1').textContent='Đã cập nhật giỏ hàng';
-        const notice=el('p','receipt-notice removal-receipt','Đã xóa '+lines.length+' dòng được chọn.');
+        const notice=el('p','receipt-notice removal-receipt','Đã xóa '+lines.length+' sản phẩm.');
         notice.setAttribute('role','status');
         current.querySelector('h1').after(notice);
       }
@@ -199,45 +199,45 @@ async function sellerRatings(page,id,variant) {
   const [detail,reviews]=await Promise.all([api(base),api(base+'/ratings')]);
   const {average,count}=sellerRatingStats(reviews);
   if(role()==='seller'){
-    sellerHeading(page,'Sản phẩm / '+detail.product.name+' / Điểm sao','UniGear • DEMO_VND');
-    page.append(el('p','rating-notice','★ '+average+' / 5 • '+count+' lượt chấm • Khách đã nhận sản phẩm'),
+    sellerHeading(page,'Đánh giá sản phẩm',detail.product.name);
+    page.append(el('p','rating-notice','★ '+average+' / 5 • '+count+' đánh giá'),
       managementTable(reviews,[['Khách hàng',r=>r.customer_name],['Phân loại',r=>r.variant_name],['Điểm',r=>r.rating+'/5'],['Nhận xét',r=>r.comment],
-        ['Ngày chấm',r=>new Date(r.created_at).toLocaleDateString('vi-VN')]],[],null,false),
+        ['Ngày đánh giá',r=>new Date(r.created_at).toLocaleDateString('vi-VN')]],[],null,false),
       sellerActions(link('Về sản phẩm',sellerProductUrl(id,{detail:1,...(variant?{variant}:{})}))));
     return;
   }
-  page.append(title(detail.product.name+' / Điểm sao'),el('h2','','★ '+average+' / 5 · '+count+' lượt chấm'),
-    managementTable(reviews,[['Khách hàng',r=>r.customer_name],['Phân loại',r=>r.variant_name],['Điểm',r=>r.rating+'/5'],['Ngày chấm',r=>date(r.created_at)],['Nhận xét',r=>r.comment]]),
+  page.append(title('Đánh giá: '+detail.product.name),el('h2','','★ '+average+' / 5 · '+count+' đánh giá'),
+    managementTable(reviews,[['Khách hàng',r=>r.customer_name],['Phân loại',r=>r.variant_name],['Điểm',r=>r.rating+'/5'],['Ngày đánh giá',r=>date(r.created_at)],['Nhận xét',r=>r.comment]]),
     link('Về sản phẩm','#sua-san-pham/'+id));
 }
 async function claimThread(page,id) {
   page.classList.add('inbox-page');
   const messages=await api('shop/claims/'+encodeURIComponent(id)+'/conversation');
-  managementHeading(page,'Trao đổi liên quan hồ sơ',claimCode(id)+' • Lịch sử truy cập được ghi lại');
-  page.append(el('p','rating-notice','Chỉ đọc hội thoại giữa người mua và cửa hàng của đơn trong hồ sơ này.'));
+  managementHeading(page,'Tin nhắn giữa khách và shop','Khiếu nại '+claimCode(id));
+  page.append(el('p','rating-notice','Lượt xem tin nhắn của bạn được ghi lại.'));
   for(const m of messages){
     const c=card();
     c.append(el('h2','',[(m.sender_side==='STORE'?'Cửa hàng':'Người mua'),messageTime(m.sent_at),m.sent_at?new Date(m.sent_at).toLocaleDateString('vi-VN'):''].filter(Boolean).join(' • ')),el('p','',m.content));
     page.append(c);
   }
   if(!messages.length)page.append(el('p','','Chưa có tin nhắn giữa người mua và cửa hàng của đơn này.'));
-  page.append(sellerActions(link('Quay về hồ sơ','#quan-ly/khieu-nai?claim='+encodeURIComponent(id),primary)));
+  page.append(sellerActions(link('Về khiếu nại','#quan-ly/khieu-nai?claim='+encodeURIComponent(id),primary)));
 }
 const shopStatus=shop=>({PENDING:'Chờ duyệt',ACTIVE:'Đang hoạt động',SUSPENDED:'Tạm khóa, cần bổ sung'})[shop.status];
 function adminRegistration(page,seller,created) {
   if(seller&&created&&history.state?.createdSeller===created){
-    sellerResult(page,'Đã tạo Seller và cửa hàng',created+' đã hoạt động, Seller có thể đăng bán ngay. Ví demo có số dư ban đầu 0.',
+    sellerResult(page,'Đã tạo cửa hàng',created+' đã hoạt động, người bán có thể đăng bán ngay.',
       link('Về danh sách cửa hàng',adminShops,primary));
     return;
   }
-  managementHeading(page,seller?'Tạo Seller và cửa hàng':'Tạo tài khoản Người mua / Người bán');
-  page.append(el('p','rating-notice','Mỗi tài khoản có một ví mới số dư 0. Cửa hàng do quản trị viên tạo được hoạt động ngay, không cần duyệt lại.'));
-  const password=field('password','Mật khẩu khởi tạo','password');
+  managementHeading(page,seller?'Tạo cửa hàng':'Tạo tài khoản');
+  page.append(el('p','rating-notice','Cửa hàng tạo tại đây được hoạt động ngay, không cần xét duyệt.'));
+  const password=field('password','Mật khẩu','password');
   password.querySelector('input').autocomplete='new-password';
   const type=selectField('type','Loại tài khoản',[['customer','Người mua'],['seller','Người bán']]);
   type.querySelector('select').value=seller?'seller':'customer';
-  const fields=[field('fullName','Họ tên'),field('email','Email','email'),field('phone','Điện thoại','tel'),type,password];
-  const storeFields=[field('name','Tên cửa hàng'),field('address','Địa chỉ lấy hàng'),field('shopPhone','Điện thoại cửa hàng','tel')];
+  const fields=[field('fullName','Họ tên'),field('email','Email','email'),field('phone','Số điện thoại','tel'),type,password];
+  const storeFields=[field('name','Tên cửa hàng'),field('address','Địa chỉ lấy hàng'),field('shopPhone','Số điện thoại cửa hàng','tel')];
   function toggle(){
     const isSeller=type.querySelector('select').value==='seller';
     for(const wrapper of storeFields){
@@ -247,7 +247,7 @@ function adminRegistration(page,seller,created) {
   }
   type.onchange=toggle;
   toggle();
-  page.append(managementForm([...fields,...storeFields],seller?'Tạo Seller và cửa hàng':'Tạo tài khoản',async values=>{
+  page.append(managementForm([...fields,...storeFields],seller?'Tạo cửa hàng':'Tạo tài khoản',async values=>{
     const isSeller=values.type==='seller';
     const {fullName,email,password,phone}=values, input={fullName,email,password,phone};
     await api(isSeller?'shop/admin/sellers':'shop/admin/customers','POST',
