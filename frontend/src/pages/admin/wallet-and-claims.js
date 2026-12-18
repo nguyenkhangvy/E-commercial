@@ -5,8 +5,7 @@ async function adminWalletPage(page,data,query){
   if(query.has('ledger')){
     const entries=await api('shop/admin/ledger');
     managementHeading(page,'Sổ giao dịch ví');
-    page.append(el('p','rating-notice','Sổ giao dịch chỉ đọc. Điều chỉnh số dư bằng giao dịch mới có lý do.'),
-      managementTable(entries.map(e=>({...e,reference:'GD-'+e.transaction_id,orderReference:e.order_id?'UG'+e.order_id:''})),[
+    page.append(managementTable(entries.map(e=>({...e,reference:'GD-'+e.transaction_id,orderReference:e.order_id?'UG'+e.order_id:''})),[
         ['Giao dịch / tham chiếu',e=>e.reference+(e.order_id?' • UG'+e.order_id:'')],
         ['Nghiệp vụ',e=>labels[e.type]||e.type],['Số tiền',e=>currency(e.amount)],
         ['Ví',e=>e.full_name+' • '+e.email],['Thời điểm',e=>date(e.created_at)]
