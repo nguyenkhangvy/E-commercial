@@ -64,14 +64,10 @@ function designCategoryMenu(groups = designMenuGroups, onSelect) {
     };
     group.append(trigger);
     const options = designElement('div', 'design-submenu-options');
-    // One column with the real categories from the API (the old Laptop/PC/Accessories split left empty columns)
-    const columns = [['Danh mục', categories]];
-    for (const [heading, names] of columns) {
-      const column = designElement('div', 'design-menu-column');
-      column.append(designElement('strong', '', heading),
-        ...names.map(name => categoryButton(onSelect ? catalogCategoryLabel(name) : designCategoryLabel(name), name)));
-      options.append(column);
-    }
+    const column = designElement('div', 'design-menu-column');
+    column.append(designElement('strong', '', 'Danh mục'),
+      ...categories.map(name => categoryButton(onSelect ? catalogCategoryLabel(name) : designCategoryLabel(name), name)));
+    options.append(column);
     group.append(options);
     panel.append(group);
   }

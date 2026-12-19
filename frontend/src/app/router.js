@@ -12,8 +12,7 @@ async function render() {
   const host=byId('screen');host.hidden=entry;document.title='UniGear';
   document.querySelector('.live-mobile-nav').hidden=header.hidden;
   if(entry){
-    // One shared login for every role: no role picker. Logged-in users go to their own space.
-    redirect(account?({customer:'#san-pham',seller:'#quan-ly',admin:'#quan-ly'}[role()]||'#san-pham'):'#dang-nhap');return;
+    if (screen === 'khong-gian') showStoreGuide(query.get('view') || 'roles');
     host.replaceChildren();
     window.scrollTo(0,0);
     return;

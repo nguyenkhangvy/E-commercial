@@ -302,21 +302,21 @@ async function sellerProfilePage(page,query,shop) {
     return;
   }
   const panel=card(), a=await api('sessions');
-  sellerHeading(page,storeProfile?'Hồ sơ cửa hàng':'Hồ sơ Seller',storeProfile?'UniGear • DEMO_VND':'Vai trò SELLER cố định • Một tài khoản / một shop');
+  sellerHeading(page,storeProfile?'Hồ sơ cửa hàng':'Hồ sơ Seller',storeProfile?'UniGear • DEMO_VND':'Một tài khoản / một shop');
   const fields=storeProfile?[
     field('name','Tên shop','text',shop.name),field('description','Mô tả','text',shop.description||''),
     field('address','Địa chỉ','text',shop.store_address),field('phone','Điện thoại','tel',shop.phone||''),
-    readOnlyField('approval','Trạng thái duyệt • chỉ đọc',shop.status==='ACTIVE'?'APPROVED':shopStatus(shop)),readOnlyField('owner','Chủ sở hữu • chỉ đọc',a.email),
+    readOnlyField('approval','Trạng thái duyệt',shop.status==='ACTIVE'?'APPROVED':shopStatus(shop)),readOnlyField('owner','Chủ sở hữu',a.email),
     readOnlyField('province','Tỉnh/thành',shop.province),readOnlyField('category','Ngành hàng',shop.category)
   ]:[
     field('name','Họ tên','text',a.name),field('phone','Điện thoại','tel',a.phone||''),
-    readOnlyField('email','Email',a.email),readOnlyField('role','Vai trò • chỉ đọc',a.role),
+    readOnlyField('email','Email',a.email),
     field('current','Mật khẩu hiện tại','password'),field('password','Mật khẩu mới','password')
   ];
   if(storeProfile)fields[1].querySelector('input').required=false;
   else{
-    fields[4].querySelector('input').required=false;
-    const password=fields[5].querySelector('input');
+    fields[3].querySelector('input').required=false;
+    const password=fields[4].querySelector('input');
     Object.assign(password,{required:false,minLength:8,placeholder:'Để trống nếu không đổi',autocomplete:'new-password'});
   }
   if(shop?.restriction)for(const wrapper of fields)wrapper.querySelector('input').readOnly=true;

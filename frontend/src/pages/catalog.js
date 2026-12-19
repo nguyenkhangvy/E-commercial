@@ -136,25 +136,33 @@ async function catalog(page,query,shopId) {
     filters.open=!mobile||query.get('filters')==='open';
     if(!mobile)filters.classList.add('filter-bar');
     filters.append(el('summary','design-action',mobile?'Bộ lọc (6)':'Bộ lọc'));
-    const chooseShop=selectField('store','Cửa hàng',[['','Tất cả'],...shops.map(s=>[s.storeId,s.name])]);
-    chooseShop.querySelector('select').required=false;chooseShop.querySelector('select').value=query.get('store')||'';
     const min=field('min','Giá từ (đ)','number',query.get('min')||''),max=field('max','Giá đến (đ)','number',query.get('max')||'');
     for(const f of [min,max]){f.querySelector('input').required=false;f.querySelector('input').min=0;}
     const categoryFilter=selectField('category','Danh mục',[['','Tất cả'],...categories.map(c=>[c.categoryId,c.categoryName])]);
-    const stockFilter=selectField('stock','Tồn kho',[['','Tất cả'],['available','Còn hàng']]);
-    const ratingFilter=selectField('rating','Đánh giá',[['','Tất cả'],['4','Từ 4 sao'],['5','5 sao']]);
-    if(mobile||wideHome)for(const wrapper of [categoryFilter,stockFilter,ratingFilter]){
-      const input=wrapper.querySelector('select');input.required=false;input.value=input.name==='category'?cat:query.get(input.name)||'';
-    }
+    const categoryInput=categoryFilter.querySelector('select');
+    categoryInput.required=false;
+    categoryInput.value=cat;
     const filterSort=selectField('sort','Sắp xếp',[['new','Mới nhất'],['asc','Giá tăng dần'],['desc','Giá giảm dần'],['views','Lượt xem']]);
     filterSort.querySelector('select').value=sort;
-    for(const wrapper of [categoryFilter,stockFilter,ratingFilter]){
-      const input=wrapper.querySelector('select');input.required=false;input.value=input.name==='category'?cat:query.get(input.name)||'';
+    const fields=shopId?[min,max,filterSort]:[categoryFilter,min,max,filterSort];
+    if(mobile&&!shopId){
+      const mobileOptions=[
+        ['store','Cửa hàng',shops.map(s=>[s.storeId,s.name])],
+        ['stock','Tồn kho',[['available','Còn hàng']]],
+        ['rating','Đánh giá',[['4','Từ 4 sao'],['5','5 sao']]]
+      ];
+      for(const [name,label,options] of mobileOptions){
+        const wrapper=selectField(name,label,[['','Tất cả'],...options]);
+        const input=wrapper.querySelector('select');
+        input.required=false;
+        input.value=query.get(name)||'';
+        fields.splice(name==='store'?1:fields.length-1,0,wrapper);
+      }
     }
-    const fields=shopId?[min,max,filterSort]:[categoryFilter,chooseShop,min,max,stockFilter,ratingFilter,filterSort];
     const filterForm=submitForm(fields,mobile||wideHome?'Áp dụng bộ lọc':'Áp dụng',async d=>{
       if(d.min&&d.max&&Number(d.min)>Number(d.max))throw Error('Giá đến phải lớn hơn hoặc bằng giá từ.');
       const params=new URLSearchParams(query);for(const [key,value] of Object.entries(d)){if(value)params.set(key,value);else params.delete(key);}
+      if(!mobile)for(const key of ['store','stock','rating'])params.delete(key);
       params.delete('filters');
       location.hash=(shopId?'shop/'+shopId:'catalog')+'?'+params;
     });
@@ -170,7 +178,7 @@ async function catalog(page,query,shopId) {
         }
       };
     }
-    matches=matches.filter(p=>(!query.get('store')||String(p.storeId)===query.get('store'))&&(!query.get('min')||p.minPrice>=Number(query.get('min')))&&(!query.get('max')||p.minPrice<=Number(query.get('max'))));
+    matches=matches.filter(p=>(!mobile||!query.get('store')||String(p.storeId)===query.get('store'))&&(!query.get('min')||p.minPrice>=Number(query.get('min')))&&(!query.get('max')||p.minPrice<=Number(query.get('max'))));
     const tools=el('div','catalog-tools');
     tools.append(filters);
     if(mobile)tools.append(sortField);   // the desktop bar already has its own sort field

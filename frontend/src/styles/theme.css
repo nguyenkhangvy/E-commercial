@@ -116,12 +116,22 @@ button.ai-advisor-link { border: 0; cursor: pointer; font: inherit; }
 .catalog-filters.filter-bar > summary { display: none; }
 .catalog-filters.filter-bar > form {
   position: static !important; width: 100% !important; max-height: none; overflow: visible; box-shadow: none;
-  display: grid !important; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important;
+  display: grid !important; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)) !important;
   align-items: end; gap: 10px 12px; padding: 14px; border: 1px solid var(--line); border-radius: 12px;
   background: var(--paper);
 }
 .catalog-filters.filter-bar > form > * { grid-column: auto !important; }
-.catalog-filters.filter-bar > form :is(button[type=submit], a) { min-height: 40px; justify-content: center; }
+.catalog-filters.filter-bar > form :is(select, input, button[type=submit], a) {
+  height: 44px; box-sizing: border-box; margin: 0;
+}
+.catalog-filters.filter-bar > form select {
+  padding: 0 10px; color: inherit; background: var(--card);
+  border: 1px solid var(--line); border-radius: 8px; font: inherit;
+}
+.catalog-filters.filter-bar > form :is(button[type=submit], a) { justify-content: center; }
+@media (max-width: 960px) {
+  .catalog-filters.filter-bar > form { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+}
 .catalog-filters.filter-bar > form > p[role=alert] { grid-column: 1 / -1 !important; }
 html[data-theme="dark"] .catalog-filters.filter-bar > form { background: var(--card); }
 

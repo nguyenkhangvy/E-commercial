@@ -5,8 +5,7 @@ async function adminWalletPage(page,data,query){
   if(query.has('ledger')){
     const entries=await api('shop/admin/ledger');
     managementHeading(page,'Sổ giao dịch ví');
-    page.append(el('p','rating-notice','Sổ giao dịch chỉ đọc. Điều chỉnh số dư bằng giao dịch mới có lý do.'),
-      managementTable(entries.map(e=>({...e,reference:'GD-'+e.transaction_id,orderReference:e.order_id?'UG'+e.order_id:''})),[
+    page.append(managementTable(entries.map(e=>({...e,reference:'GD-'+e.transaction_id,orderReference:e.order_id?'UG'+e.order_id:''})),[
         ['Giao dịch / tham chiếu',e=>e.reference+(e.order_id?' • UG'+e.order_id:'')],
         ['Nghiệp vụ',e=>labels[e.type]||e.type],['Số tiền',e=>currency(e.amount)],
         ['Ví',e=>e.full_name+' • '+e.email],['Thời điểm',e=>date(e.created_at)]
@@ -66,7 +65,7 @@ async function adminWalletPage(page,data,query){
   const walletUrl=adminWallet+'?wallet='+encodeURIComponent(target.user_id);
   const targetShop=target.code==='SELLER'?data.shops.find(shop=>String(shop.owner_id)===String(target.user_id)):null;
   const targetName=targetShop?.name||target.full_name;
-  const targetField=readOnlyField('target','Ví đích • chỉ đọc',targetName+' • '+target.code);
+  const targetField=readOnlyField('target','Ví đích',targetName+' • '+target.code);
   const amount=field('amount','Số tiền dương','number'), pending=held(target), reason=field('reason','Lý do bắt buộc');
   Object.assign(amount.querySelector('input'),{min:1,step:1,max:1000000000});
   const isDebit=()=>debitMode||direction.querySelector('select').value==='debit';
